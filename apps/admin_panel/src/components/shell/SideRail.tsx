@@ -20,7 +20,8 @@ function initials(fullName?: string) {
 }
 
 /**
- * Geniş ekran gezinmesi: mobil pill nav'ın (CA-019) dikey karşılığı — koyu ray.
+ * Geniş ekran gezinmesi: mobil pill nav'ın (CA-019) dikey karşılığı.
+ * Yüzey tema ile değişir (`nav-surface`): light'ta açık, dark'ta koyu.
  * `fixed` yerine `sticky` kullanılır: 390px'te sabit 256px'lik ray içeriği eziyordu.
  */
 export default function SideRail() {
@@ -35,14 +36,14 @@ export default function SideRail() {
   };
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col bg-nav-pill text-on-nav-pill lg:flex">
+    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-on-nav-surface/10 bg-nav-surface text-on-nav-surface lg:flex">
       <div className="flex items-center gap-3 px-5 py-5">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-pill bg-primary-solid text-on-primary">
           <span className="font-display text-sm font-extrabold">BS</span>
         </span>
         <div className="min-w-0">
           <div className="truncate font-display text-base font-extrabold">{t('shell.brand')}</div>
-          <div className="truncate text-xs text-on-nav-pill-muted">{t('shell.product')}</div>
+          <div className="truncate text-xs text-on-nav-surface-muted">{t('shell.product')}</div>
         </div>
       </div>
 
@@ -61,8 +62,8 @@ export default function SideRail() {
                   className={cx(
                     'relative flex min-h-11 items-center gap-3 rounded-field px-3 py-2 text-sm font-semibold transition-colors',
                     active
-                      ? 'bg-on-nav-pill/12 text-on-nav-pill'
-                      : 'text-on-nav-pill-muted hover:bg-on-nav-pill/8 hover:text-on-nav-pill'
+                      ? 'bg-on-nav-surface/12 text-on-nav-surface'
+                      : 'text-on-nav-surface-muted hover:bg-on-nav-surface/8 hover:text-on-nav-surface'
                   )}
                 >
                   {/* Aktif işaret: mobil pill'deki gibi vurgu rengi */}
@@ -78,7 +79,7 @@ export default function SideRail() {
         </ul>
       </nav>
 
-      <div className="border-t border-on-nav-pill/12 p-3">
+      <div className="border-t border-on-nav-surface/12 p-3">
         <ThemeToggle className="mb-3 w-full" />
         <div className="flex items-center gap-3 rounded-field px-2 py-2">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-pill bg-primary-solid text-on-primary">
@@ -88,14 +89,14 @@ export default function SideRail() {
             <div className="truncate text-sm font-semibold">
               {user?.fullName ?? t('shell.adminFallback')}
             </div>
-            <div className="truncate text-xs text-on-nav-pill-muted">{user?.email}</div>
+            <div className="truncate text-xs text-on-nav-surface-muted">{user?.email}</div>
           </div>
           <button
             type="button"
             onClick={logout}
             title={t('shell.logout')}
             aria-label={t('shell.logout')}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-field text-on-nav-pill-muted transition-colors hover:bg-error/20 hover:text-error"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-field text-on-nav-surface-muted transition-colors hover:bg-error/20 hover:text-error"
           >
             <LogOut className="h-4 w-4" aria-hidden />
           </button>

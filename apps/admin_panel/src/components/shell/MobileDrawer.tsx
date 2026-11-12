@@ -78,19 +78,19 @@ export default function MobileDrawer({ open, onClose }: { open: boolean; onClose
         aria-modal="true"
         aria-label={t('nav.aria.drawer')}
         className={cx(
-          'absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col bg-nav-pill text-on-nav-pill shadow-raised'
+          'absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col border-r border-on-nav-surface/10 bg-nav-surface text-on-nav-surface shadow-raised'
         )}
       >
         <div className="flex items-center justify-between gap-3 px-4 py-4">
           <div className="min-w-0">
             <div className="truncate font-display text-base font-extrabold">{t('shell.brand')}</div>
-            <div className="truncate text-xs text-on-nav-pill-muted">{user?.email}</div>
+            <div className="truncate text-xs text-on-nav-surface-muted">{user?.email}</div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t('nav.aria.dismiss')}
-            className="grid h-11 w-11 place-items-center rounded-field text-on-nav-pill-muted hover:bg-on-nav-pill/10 hover:text-on-nav-pill"
+            className="grid h-11 w-11 place-items-center rounded-field text-on-nav-surface-muted hover:bg-on-nav-surface/10 hover:text-on-nav-surface"
           >
             <X className="h-5 w-5" aria-hidden />
           </button>
@@ -112,8 +112,8 @@ export default function MobileDrawer({ open, onClose }: { open: boolean; onClose
                     className={cx(
                       'flex min-h-11 items-center gap-3 rounded-field px-3 py-2 text-sm font-semibold',
                       active
-                        ? 'bg-on-nav-pill/12 text-on-nav-pill'
-                        : 'text-on-nav-pill-muted hover:bg-on-nav-pill/8 hover:text-on-nav-pill'
+                        ? 'bg-on-nav-surface/12 text-on-nav-surface'
+                        : 'text-on-nav-surface-muted hover:bg-on-nav-surface/8 hover:text-on-nav-surface'
                     )}
                   >
                     {active ? (
@@ -130,12 +130,12 @@ export default function MobileDrawer({ open, onClose }: { open: boolean; onClose
           </ul>
         </nav>
 
-        <div className="border-t border-on-nav-pill/12 p-3">
+        <div className="border-t border-on-nav-surface/12 p-3">
           <ThemeToggle className="mb-3 w-full" />
           <button
             type="button"
             onClick={logout}
-            className="flex min-h-11 w-full items-center gap-3 rounded-field px-3 text-sm font-semibold text-on-nav-pill-muted hover:bg-error/20 hover:text-error"
+            className="flex min-h-11 w-full items-center gap-3 rounded-field px-3 text-sm font-semibold text-on-nav-surface-muted hover:bg-error/20 hover:text-error"
           >
             <LogOut className="h-5 w-5" aria-hidden />
             {t('shell.logout')}

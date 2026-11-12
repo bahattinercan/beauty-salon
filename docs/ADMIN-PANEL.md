@@ -128,6 +128,8 @@ Sayfalar **semantic token** kullanır; tema `dark:` yazmadan otomatik döner.
 | `secondary` | `#EFE6D8` | `#2C241C` |
 | `accent` | `#C9B79A` | `#D8C6A4` |
 | `accent-lime` / `on-accent-lime` | `#C6A664` / `#1A1815` | `#D8B872` / `#14110D` |
+| `nav-surface` / `on-nav-surface` | `#FFFDF8` / `#1A1815` | `#0E0B08` / `#F4EDE1` |
+| `on-nav-surface-muted` | `#5C5449` | `#A79C88` |
 | `nav-pill` / `on-nav-pill` | `#1A1815` / `#F4EEE3` | `#0E0B08` / `#F4EDE1` |
 | `on-nav-pill-muted` | `#B7AC99` | `#A79C88` |
 | `hero-surface` | `#EFE6D8` | `#2C241C` |
@@ -135,6 +137,11 @@ Sayfalar **semantic token** kullanır; tema `dark:` yazmadan otomatik döner.
 | `success` / `error` / `warning` / `info` | `#2F6B4F` / `#A8323C` / `#7A5200` / `#2A5A8C` | `#6FC08F` / `#F08A8A` / `#E0B060` / `#8AB4E8` |
 
 Palet kaynağı (LX-001, “lux editorial”): `plans/admin/AP-012-lux-editorial-tokens.md`.
+
+Gezinme yüzeyleri (`SideRail`, `BottomPillNav`, `MobileDrawer`) `nav-surface` kullanır ve
+**tema ile değişir**: light temada açık yüzey + koyu metin, dark temada koyu yüzey. `nav-pill`
+artık yalnızca medya üstündeki koyu çip (`chip-dark`) içindir; light temada da koyu kalır.
+(2026-11-12: ray light temada koyu kalıyordu — tema-bağımlı gezinme tokenları ayrıldı.)
 
 `fg-subtle` yalnızca ikon/ipucu içindir; gövde metni `fg-muted` kullanır.
 `on-primary`, `bg-primary` üzerindeki metin/ikon içindir (dark'ta beyaz okunmaz).

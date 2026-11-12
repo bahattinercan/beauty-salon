@@ -213,6 +213,12 @@ yalnızca panelde yaşıyor ve `primary-solid` olmadan metin kontrastını geçi
 yüzey + lime aktif işareti mi? *(Öneri: koyu ray. 1.17:1'lik mevcut menü krizini de tek hamlede
 kapatıyor: `on-nav-pill` ray üstünde 18.27:1.)*
 
+> **Güncelleme (2026-11-12):** Bu karar tersine çevrildi. Kullanıcı geri bildirimi: light moda
+> geçildiğinde ray koyu kalıyordu ("dark modda kalmış" görünüyordu). Gezinme yüzeyleri artık
+> tema-bağımlı `nav-surface` / `on-nav-surface` tokenlarını kullanıyor (`SideRail`,
+> `BottomPillNav`, `MobileDrawer`); `nav-pill` yalnızca medya üstü koyu çipte (`chip-dark`) kaldı.
+> Güncel sözleşme: `docs/ADMIN-PANEL.md` token tablosu.
+
 **Karar 3 — mobil hedefi:** Paneli gerçekten telefonda kullanacak mısın?
 - **Evet** → WP2 tam drawer + alt pill, WP5/6'da kart modu `<768px` varsayılan (plan bunu varsayar).
 - **Hayır, sadece tablet/masaüstü** → WP2 yalnızca `min-w-0` + kırılım düzeltmeleri ile kalır, efor ~1.5 gün düşer.

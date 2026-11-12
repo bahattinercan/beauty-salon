@@ -96,8 +96,8 @@ describe('BottomPillNav', () => {
     const activeCircle = screen
       .getByRole('link', { name: /Kullanıcılar/ })
       .querySelector('span.rounded-pill');
-    expect(activeCircle?.className).toContain('bg-on-nav-pill');
-    expect(activeCircle?.className).toContain('text-nav-pill');
+    expect(activeCircle?.className).toContain('bg-on-nav-surface');
+    expect(activeCircle?.className).toContain('text-nav-surface');
 
     const idleCircle = screen
       .getByRole('link', { name: /Panel/ })

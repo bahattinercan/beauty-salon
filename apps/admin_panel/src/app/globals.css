@@ -37,10 +37,15 @@
   --accent-lime: #C6A664;
   --on-accent-lime: #1A1815;  /* 7.63:1 */
 
-  /* Koyu gezinme rayı (mobil pill nav'ın web karşılığı). */
+  /* Koyu çip (medya üstü) — temadan bağımsız olarak koyu kalır. */
   --nav-pill: #1A1815;
   --on-nav-pill: #F4EEE3;     /* 15.34:1 */
   --on-nav-pill-muted: #B7AC99; /* 7.91:1 */
+
+  /* Gezinme yüzeyi (sol ray, mobil pill, drawer): tema ile değişir. */
+  --nav-surface: #FFFDF8;
+  --on-nav-surface: #1A1815;        /* 16.86:1 */
+  --on-nav-surface-muted: #5C5449;  /* 7.54:1 */
 
   /* Promo / özet yüzeyi (mobil heroSurface). */
   --hero-surface: #EFE6D8;
@@ -85,6 +90,10 @@
   --on-nav-pill: #F4EDE1;     /* 16.87:1 */
   --on-nav-pill-muted: #A79C88; /* 7.25:1 */
 
+  --nav-surface: #0E0B08;
+  --on-nav-surface: #F4EDE1;        /* 16.87:1 */
+  --on-nav-surface-muted: #A79C88;  /* 7.25:1 */
+
   --hero-surface: #2C241C;
   --banner-from: #3A2A6E;
   --banner-to: #1E1440;
@@ -122,6 +131,9 @@
   --color-nav-pill: var(--nav-pill);
   --color-on-nav-pill: var(--on-nav-pill);
   --color-on-nav-pill-muted: var(--on-nav-pill-muted);
+  --color-nav-surface: var(--nav-surface);
+  --color-on-nav-surface: var(--on-nav-surface);
+  --color-on-nav-surface-muted: var(--on-nav-surface-muted);
 
   --color-hero-surface: var(--hero-surface);
 
