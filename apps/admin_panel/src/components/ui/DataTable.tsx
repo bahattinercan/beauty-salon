@@ -9,6 +9,11 @@ export interface Column<T> {
   key: string;
   header: string;
   cell: (row: T) => React.ReactNode;
+  /**
+   * Metin hizası. NOT: `right` yalnızca metni hizalar — hücre içeriği flex ise
+   * (aksiyon butonları) `justify-end` hücre tarafında verilmeli, aksi hâlde
+   * butonlar kolonun soluna yapışıp başlığın altında görünmez.
+   */
   align?: 'left' | 'right' | 'center';
   /**
    * Mobil kart modunda nasıl gösterileceği:

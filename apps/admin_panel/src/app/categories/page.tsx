@@ -378,7 +378,9 @@ export default function CategoriesPage() {
   };
 
   const rowActions = (category: CategoryListRow) => (
-    <div className="flex items-center gap-2">
+    // `align: "right"` yalnızca metni hizalar; flex içerik justify-end olmadan
+    // kolonun soluna yapışıp "İŞLEMLER" başlığının altında görünmüyordu.
+    <div className="flex items-center justify-end gap-2">
       <Button variant="outline" size="sm" onClick={() => handleEditClick(category)}>
         <Edit2 className="h-4 w-4" aria-hidden />
         {t("categories.actions.edit")}
