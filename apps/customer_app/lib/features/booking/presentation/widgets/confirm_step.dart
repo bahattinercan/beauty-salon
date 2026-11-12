@@ -39,7 +39,7 @@ class ConfirmStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final s = S.of(context);
-    final service = state.service!;
+    final services = state.services;
     final staffName = state.staffName ?? s.bookingAnyStaff;
     final monthNames = s.monthNames(context);
     final dayNames = s.dayNames(context);
@@ -79,16 +79,23 @@ class ConfirmStep extends StatelessWidget {
               const SizedBox(height: 20),
               const Divider(),
               const SizedBox(height: 12),
-              ConfirmRow(icon: Icons.content_cut, label: s.bookingConfirmService, value: service.name),
+              // Seçilen her hizmet ayrı satır; altında toplam tutar ve toplam süre
+              ...services.map(
+                (item) => ConfirmRow(
+                  icon: Icons.content_cut,
+                  label: s.bookingConfirmService,
+                  value: '${item.name} · ${item.price.toStringAsFixed(0)} ₺',
+                ),
+              ),
               ConfirmRow(
                 icon: Icons.monetization_on_outlined,
-                label: s.bookingConfirmFee,
-                value: '${service.price.toStringAsFixed(0)} ₺',
+                label: s.bookingTotal,
+                value: '${state.totalPrice.toStringAsFixed(0)} ₺',
               ),
               ConfirmRow(
                 icon: Icons.access_time,
                 label: s.bookingConfirmDuration,
-                value: formatDuration(service.durationMinutes),
+                value: formatDuration(state.totalDurationMinutes),
               ),
               ConfirmRow(icon: Icons.person, label: s.bookingConfirmStaff, value: staffName),
               ConfirmRow(

@@ -126,7 +126,7 @@ class _WriteReviewScreenState extends ConsumerState<WriteReviewScreen> {
         .firstOrNull;
 
     final subtitle = [
-      if (appointment?.service != null) appointment!.service!.name,
+      if (appointment != null) appointment.servicesLabel,
       if (appointment?.date != null) appointment!.formattedDate,
     ].join('  •  ');
 

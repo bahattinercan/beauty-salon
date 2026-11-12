@@ -11,7 +11,7 @@ class CreateBookingUseCase {
   Future<Either<Failure, String>> call({
     required String salonId,
     String? staffId,
-    required String serviceId,
+    required List<String> serviceIds,
     required String date,
     required String startTime,
     String? note,
@@ -19,7 +19,7 @@ class CreateBookingUseCase {
       _repository.createBooking(
         salonId: salonId,
         staffId: staffId,
-        serviceId: serviceId,
+        serviceIds: serviceIds,
         date: date,
         startTime: startTime,
         note: note,

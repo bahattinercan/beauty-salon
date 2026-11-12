@@ -112,7 +112,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
             final a = items[index];
             return AppointmentCard(
               salonName: a.salon.name,
-              serviceName: a.service?.name ?? '-',
+              serviceName: a.servicesLabel,
               staffName: a.staff?.fullName ?? '-',
               date: a.formattedDate,
               time: a.formattedTime,

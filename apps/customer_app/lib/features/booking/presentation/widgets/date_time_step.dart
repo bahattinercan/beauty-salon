@@ -94,9 +94,8 @@ class TimeSummaryBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final service = state.service;
     final time = state.time;
-    if (service == null || time == null) return const SizedBox.shrink();
+    if (state.services.isEmpty || time == null) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -112,7 +111,7 @@ class TimeSummaryBar extends StatelessWidget {
             Icon(Icons.schedule, size: 16, color: colors.primary),
             const SizedBox(width: 8),
             Text(
-              '$time  →  ${addMinutes(time, service.durationMinutes)}',
+              '$time  →  ${addMinutes(time, state.totalDurationMinutes)}',
               style: TextStyle(
                 fontSize: 13,
                 color: colors.primary,

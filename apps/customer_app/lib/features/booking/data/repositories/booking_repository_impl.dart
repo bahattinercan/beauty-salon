@@ -15,14 +15,14 @@ class BookingRepositoryImpl implements BookingRepository {
   Future<Either<Failure, List<BookingSlot>>> getAvailableSlots({
     required String salonId,
     required String staffId,
-    required String serviceId,
+    required List<String> serviceIds,
     required String date,
   }) async {
     try {
       final slots = await _remote.getAvailableSlots(
         salonId: salonId,
         staffId: staffId,
-        serviceId: serviceId,
+        serviceIds: serviceIds,
         date: date,
       );
       return Right(slots);
@@ -37,7 +37,7 @@ class BookingRepositoryImpl implements BookingRepository {
   Future<Either<Failure, String>> createBooking({
     required String salonId,
     String? staffId,
-    required String serviceId,
+    required List<String> serviceIds,
     required String date,
     required String startTime,
     String? note,
@@ -46,7 +46,7 @@ class BookingRepositoryImpl implements BookingRepository {
       final id = await _remote.createBooking(
         salonId: salonId,
         staffId: staffId,
-        serviceId: serviceId,
+        serviceIds: serviceIds,
         date: date,
         startTime: startTime,
         note: note,

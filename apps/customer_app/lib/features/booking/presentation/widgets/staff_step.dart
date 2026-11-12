@@ -92,6 +92,15 @@ class StaffStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final colors = AppColors.of(context);
+
+    // Seçilen hizmetlerin TAMAMINI sunmayan çalışan listelenmez: tek randevuda
+    // hizmetler aynı çalışanda sırayla yapılır.
+    final services = state.services;
+    final capableIndexes = [
+      for (var i = 0; i < state.salon.staff.length; i++)
+        if (services.every((service) => state.salon.staff[i].serviceNames.contains(service.name))) i,
+    ];
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -103,7 +112,15 @@ class StaffStep extends StatelessWidget {
           subtitle: s.bookingAnyStaffSub,
           onTap: () => onSelect(-1),
         ),
-        ...List.generate(state.salon.staff.length, (i) {
+        if (capableIndexes.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              s.bookingNoCapableStaff,
+              style: TextStyle(fontSize: 13, color: colors.textSecondary),
+            ),
+          ),
+        ...capableIndexes.map((i) {
           final member = state.salon.staff[i];
           return StaffOption(
             isSelected: state.staffIndex == i,

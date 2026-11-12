@@ -20,7 +20,7 @@ void main() {
     when(() => mockRepo.createBooking(
       salonId: any(named: 'salonId'),
       staffId: any(named: 'staffId'),
-      serviceId: any(named: 'serviceId'),
+      serviceIds: any(named: 'serviceIds'),
       date: any(named: 'date'),
       startTime: any(named: 'startTime'),
       note: any(named: 'note'),
@@ -29,7 +29,7 @@ void main() {
     final result = await sut(
       salonId: 's1',
       staffId: 'st1',
-      serviceId: 'sv1',
+      serviceIds: const ['sv1'],
       date: '2026-01-01',
       startTime: '10:00',
       note: 'not',
@@ -39,7 +39,7 @@ void main() {
     verify(() => mockRepo.createBooking(
       salonId: 's1',
       staffId: 'st1',
-      serviceId: 'sv1',
+      serviceIds: const ['sv1'],
       date: '2026-01-01',
       startTime: '10:00',
       note: 'not',
@@ -50,7 +50,7 @@ void main() {
     when(() => mockRepo.createBooking(
       salonId: any(named: 'salonId'),
       staffId: any(named: 'staffId'),
-      serviceId: any(named: 'serviceId'),
+      serviceIds: any(named: 'serviceIds'),
       date: any(named: 'date'),
       startTime: any(named: 'startTime'),
       note: any(named: 'note'),
@@ -58,7 +58,7 @@ void main() {
 
     await sut(
       salonId: 's1',
-      serviceId: 'sv1',
+      serviceIds: const ['sv1'],
       date: '2026-01-01',
       startTime: '10:00',
     );
@@ -66,7 +66,7 @@ void main() {
     verify(() => mockRepo.createBooking(
       salonId: 's1',
       staffId: null,
-      serviceId: 'sv1',
+      serviceIds: const ['sv1'],
       date: '2026-01-01',
       startTime: '10:00',
       note: null,
@@ -77,7 +77,7 @@ void main() {
     when(() => mockRepo.createBooking(
       salonId: any(named: 'salonId'),
       staffId: any(named: 'staffId'),
-      serviceId: any(named: 'serviceId'),
+      serviceIds: any(named: 'serviceIds'),
       date: any(named: 'date'),
       startTime: any(named: 'startTime'),
       note: any(named: 'note'),
@@ -85,7 +85,7 @@ void main() {
 
     final result = await sut(
       salonId: 's1',
-      serviceId: 'sv1',
+      serviceIds: const ['sv1'],
       date: '2026-01-01',
       startTime: '10:00',
     );
@@ -97,7 +97,7 @@ void main() {
     when(() => mockRepo.createBooking(
       salonId: any(named: 'salonId'),
       staffId: any(named: 'staffId'),
-      serviceId: any(named: 'serviceId'),
+      serviceIds: any(named: 'serviceIds'),
       date: any(named: 'date'),
       startTime: any(named: 'startTime'),
       note: any(named: 'note'),
@@ -105,7 +105,7 @@ void main() {
 
     final result = await sut(
       salonId: 's1',
-      serviceId: 'sv1',
+      serviceIds: const ['sv1'],
       date: '2026-01-01',
       startTime: '10:00',
     );

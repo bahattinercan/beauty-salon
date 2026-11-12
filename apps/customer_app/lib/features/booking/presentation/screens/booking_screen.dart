@@ -117,7 +117,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   Widget _stepWidget(BookingState state) {
     switch (state.step) {
       case 0:
-        return ServiceStep(state: state, onSelect: (i) => _notifier().selectService(i));
+        return ServiceStep(state: state, onSelect: (i) => _notifier().toggleService(i));
       case 1:
         return StaffStep(state: state, onSelect: (i) => _notifier().selectStaff(i));
       case 2:
@@ -161,7 +161,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                 child: _stepWidget(state),
               ),
             ),
-            if (state.step == 0 && state.service != null) ServiceBar(service: state.service!),
+            if (state.step == 0 && state.services.isNotEmpty) ServiceBar(state: state),
             if (state.step == 2) TimeSummaryBar(state: state),
             if (state.error != null)
               Padding(

@@ -8,12 +8,21 @@ import '../../domain/entities/booking_slot.dart';
 import '../../domain/usecases/create_booking_usecase.dart';
 import '../../domain/usecases/get_available_slots_usecase.dart';
 
+/// Bir randevuda seçilebilecek en fazla hizmet (API ile aynı sınır).
+const int maxServicesPerBooking = 5;
+
+/// `copyWith` ile nullable alanı bilinçli olarak temizleyebilmek için sentinel.
+const Object _unset = Object();
+
 /// Booking akışının tüm business state'i. Ekran yalnızca bunu okur
 /// (CLAUDE.md §5: server data State sınıfında tutulmaz).
+///
+/// `serviceIndexes` müşterinin seçim sırasını korur: API'de ilk hizmet ana
+/// hizmet olur ve süreler bu sırayla toplanır.
 class BookingState {
   final SalonDetail salon;
   final int step;
-  final int? serviceIndex;
+  final List<int> serviceIndexes;
   final int? staffIndex; // -1 = herhangi bir personel
   final DateTime date;
   final String? time;
@@ -25,7 +34,7 @@ class BookingState {
   const BookingState({
     required this.salon,
     this.step = 0,
-    this.serviceIndex,
+    this.serviceIndexes = const [],
     this.staffIndex,
     required this.date,
     this.time,
@@ -35,8 +44,25 @@ class BookingState {
     this.error,
   });
 
-  SalonDetailService? get service =>
-      serviceIndex == null ? null : salon.services[serviceIndex!];
+  List<SalonDetailService> get services =>
+      serviceIndexes.map((index) => salon.services[index]).toList();
+
+  /// Ana hizmet (ilk seçilen) — geriye dönük kullanım için.
+  SalonDetailService? get service {
+    final selected = services;
+    return selected.isEmpty ? null : selected.first;
+  }
+
+  double get totalPrice =>
+      services.fold(0.0, (sum, item) => sum + item.price);
+
+  int get totalDurationMinutes =>
+      services.fold(0, (sum, item) => sum + item.durationMinutes);
+
+  /// "Saç Kesimi + Manikür" — kart/özet metinleri için.
+  String get servicesLabel => services.map((item) => item.name).join(' + ');
+
+  bool isServiceSelected(int index) => serviceIndexes.contains(index);
 
   String? get staffName =>
       staffIndex == null || staffIndex == -1 ? null : salon.staff[staffIndex!].fullName;
@@ -45,7 +71,7 @@ class BookingState {
     if (submitting) return false;
     switch (step) {
       case 0:
-        return serviceIndex != null;
+        return serviceIndexes.isNotEmpty;
       case 1:
         return staffIndex != null;
       case 2:
@@ -59,26 +85,27 @@ class BookingState {
 
   BookingState copyWith({
     int? step,
-    int? serviceIndex,
-    int? staffIndex,
+    List<int>? serviceIndexes,
+    Object? staffIndex = _unset,
     DateTime? date,
-    String? time,
+    Object? time = _unset,
     List<BookingSlot>? slots,
     bool? loadingSlots,
     bool? submitting,
-    String? error,
+    Object? error = _unset,
   }) =>
       BookingState(
         salon: salon,
         step: step ?? this.step,
-        serviceIndex: serviceIndex ?? this.serviceIndex,
-        staffIndex: staffIndex ?? this.staffIndex,
+        serviceIndexes: serviceIndexes ?? this.serviceIndexes,
+        staffIndex:
+            identical(staffIndex, _unset) ? this.staffIndex : staffIndex as int?,
         date: date ?? this.date,
-        time: time ?? this.time,
+        time: identical(time, _unset) ? this.time : time as String?,
         slots: slots ?? this.slots,
         loadingSlots: loadingSlots ?? this.loadingSlots,
         submitting: submitting ?? this.submitting,
-        error: error ?? this.error,
+        error: identical(error, _unset) ? this.error : error as String?,
       );
 }
 
@@ -100,21 +127,33 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
 
   BookingState? get _current => state.asData?.value;
 
-  void selectService(int index) {
+  /// Hizmeti seçime ekler/çıkarır. Seçim değişince çalışan, saat ve slotlar
+  /// sıfırlanır: toplam süre değiştiği için eski saatler geçersizdir.
+  void toggleService(int index) {
     final s = _current;
     if (s == null) return;
+
+    final selected = [...s.serviceIndexes];
+    if (selected.contains(index)) {
+      selected.remove(index);
+    } else {
+      if (selected.length >= maxServicesPerBooking) return;
+      selected.add(index);
+    }
+
     state = AsyncData(s.copyWith(
-      serviceIndex: index,
+      serviceIndexes: selected,
       staffIndex: null,
       time: null,
       slots: const [],
+      error: null,
     ));
   }
 
   void selectStaff(int index) {
     final s = _current;
     if (s == null) return;
-    state = AsyncData(s.copyWith(staffIndex: index, time: null, slots: const []));
+    state = AsyncData(s.copyWith(staffIndex: index, time: null, slots: const [], error: null));
   }
 
   void selectTime(String time) {
@@ -147,21 +186,25 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
   Future<void> loadSlots() async {
     final s = _current;
     if (s == null) return;
-    final service = s.service;
-    if (service == null) return;
+    final services = s.services;
+    if (services.isEmpty) return;
 
-    // "Herhangi bir çalışan" seçildiğinde hizmeti sunan tüm çalışanların
-    // boş saatleri birleştirilir; tek çalışan seçildiyse sadece onun saatleri.
+    // "Herhangi bir çalışan" seçildiğinde seçilen TÜM hizmetleri sunan
+    // çalışanların boş saatleri birleştirilir; tek çalışan seçildiyse sadece o.
     final staffIds = _candidateStaffIds(s);
-    if (staffIds.isEmpty) return;
+    if (staffIds.isEmpty) {
+      state = AsyncData(s.copyWith(loadingSlots: false, slots: const [], error: null));
+      return;
+    }
 
+    final serviceIds = services.map((service) => service.id).toList();
     state = AsyncData(s.copyWith(loadingSlots: true, slots: const [], time: null));
 
     final perStaff = await Future.wait(
       staffIds.map((staffId) => getIt<GetAvailableSlotsUseCase>()(
         salonId: salonId,
         staffId: staffId,
-        serviceId: service.id,
+        serviceIds: serviceIds,
         date: _dateToString(s.date),
       )),
     );
@@ -181,16 +224,16 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
   Future<String?> submit(String note) async {
     final s = _current;
     if (s == null) return null;
-    final service = s.service;
+    final services = s.services;
     final time = s.time;
-    if (service == null || time == null) return null;
+    if (services.isEmpty || time == null) return null;
 
     state = AsyncData(s.copyWith(submitting: true, error: null));
 
     final result = await getIt<CreateBookingUseCase>()(
       salonId: salonId,
       staffId: _resolveStaffId(s),
-      serviceId: service.id,
+      serviceIds: services.map((service) => service.id).toList(),
       date: _dateToString(s.date),
       startTime: time,
       note: note.trim().isEmpty ? null : note.trim(),
@@ -199,7 +242,7 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
     return result.fold(
       (failure) {
         final cur = _current;
-        if (cur != null) state = AsyncData(cur.copyWith(error: failure.message));
+        if (cur != null) state = AsyncData(cur.copyWith(error: failure.message, submitting: false));
         return null;
       },
       (appointmentId) async {
@@ -220,7 +263,7 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
         await NotificationService.scheduleAppointmentReminder(
           appointmentId: appointmentId,
           salonName: s.salon.name,
-          serviceName: service.name,
+          serviceName: s.servicesLabel,
           appointmentDateTime: appointmentDateTime,
         );
 
@@ -229,30 +272,29 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
     );
   }
 
+  /// Seçilen hizmetlerin TAMAMINI sunan çalışanlar.
   List<String> _candidateStaffIds(BookingState s) {
-    if (s.staffIndex != null && s.staffIndex != -1) {
-      return [s.salon.staff[s.staffIndex!].id];
-    }
-    final service = s.service;
-    if (service == null) return const [];
-    return s.salon.staff
-        .where((m) => m.serviceNames.contains(service.name))
-        .map((m) => m.id)
+    final services = s.services;
+    if (services.isEmpty) return const [];
+
+    final capable = s.salon.staff
+        .where((member) => services.every((service) => member.serviceNames.contains(service.name)))
+        .map((member) => member.id)
         .toList();
+
+    if (s.staffIndex != null && s.staffIndex != -1) {
+      final chosen = s.salon.staff[s.staffIndex!].id;
+      return capable.contains(chosen) ? [chosen] : const [];
+    }
+    return capable;
   }
 
   String? _resolveStaffId(BookingState s) {
     if (s.staffIndex != null && s.staffIndex != -1) {
       return s.salon.staff[s.staffIndex!].id;
     }
-    final service = s.service;
-    if (service == null || s.salon.staff.isEmpty) return null;
-    return s.salon.staff
-        .firstWhere(
-          (m) => m.serviceNames.contains(service.name),
-          orElse: () => s.salon.staff.first,
-        )
-        .id;
+    final capable = _candidateStaffIds(s);
+    return capable.isEmpty ? null : capable.first;
   }
 
   static String _dateToString(DateTime d) =>

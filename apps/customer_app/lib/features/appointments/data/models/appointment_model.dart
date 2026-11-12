@@ -68,6 +68,9 @@ class AppointmentModel {
   final AppointmentSalonModel salon;
   final AppointmentStaffModel? staff;
   final AppointmentServiceModel? service;
+  final List<AppointmentServiceModel> services;
+  final double totalPrice;
+  final int totalDurationMinutes;
 
   const AppointmentModel({
     required this.id,
@@ -79,9 +82,31 @@ class AppointmentModel {
     required this.salon,
     this.staff,
     this.service,
+    this.services = const [],
+    this.totalPrice = 0,
+    this.totalDurationMinutes = 0,
   });
 
-  factory AppointmentModel.fromJson(Map<String, dynamic> json) => AppointmentModel(
+  factory AppointmentModel.fromJson(Map<String, dynamic> json) {
+    final rawServices = json['services'];
+    final services = rawServices is List
+        ? rawServices
+            .whereType<Map<String, dynamic>>()
+            .map(AppointmentServiceModel.fromJson)
+            .toList()
+        : <AppointmentServiceModel>[];
+
+    // Eski yanıtlarda yalnız `service` var: tek elemanlı listeye çevrilir.
+    final legacyService = json['service'] != null
+        ? AppointmentServiceModel.fromJson(json['service'] as Map<String, dynamic>)
+        : null;
+    final allServices = services.isNotEmpty
+        ? services
+        : legacyService != null
+            ? [legacyService]
+            : <AppointmentServiceModel>[];
+
+    return AppointmentModel(
         id: (json['id'] as String?) ?? '',
         date: (json['date'] as String?) ?? '',
         startTime: (json['startTime'] as String?) ?? '',
@@ -94,10 +119,14 @@ class AppointmentModel {
         staff: json['staff'] != null
             ? AppointmentStaffModel.fromJson(json['staff'] as Map<String, dynamic>)
             : null,
-        service: json['service'] != null
-            ? AppointmentServiceModel.fromJson(json['service'] as Map<String, dynamic>)
-            : null,
-      );
+        service: legacyService ?? (allServices.isEmpty ? null : allServices.first),
+        services: allServices,
+        totalPrice: (json['totalPrice'] as num?)?.toDouble() ??
+            allServices.fold(0.0, (sum, item) => sum + item.price),
+        totalDurationMinutes: (json['totalDurationMinutes'] as num?)?.toInt() ??
+            allServices.fold(0, (sum, item) => sum + item.durationMinutes),
+    );
+  }
 
   Appointment toEntity() => Appointment(
         id: id,
@@ -109,5 +138,8 @@ class AppointmentModel {
         salon: salon.toEntity(),
         staff: staff?.toEntity(),
         service: service?.toEntity(),
+        services: services.map((item) => item.toEntity()).toList(),
+        totalPrice: totalPrice,
+        totalDurationMinutes: totalDurationMinutes,
       );
 }

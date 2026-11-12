@@ -42,7 +42,14 @@ class Appointment {
   final String? note;
   final AppointmentSalon salon;
   final AppointmentStaff? staff;
+
+  /// Ana hizmet (ilk seçilen) — çoklu hizmette `services` dolu gelir.
   final AppointmentService? service;
+
+  /// Randevudaki tüm hizmetler, seçim sırasına göre.
+  final List<AppointmentService> services;
+  final double totalPrice;
+  final int totalDurationMinutes;
 
   const Appointment({
     required this.id,
@@ -54,7 +61,18 @@ class Appointment {
     required this.salon,
     this.staff,
     this.service,
+    this.services = const [],
+    this.totalPrice = 0,
+    this.totalDurationMinutes = 0,
   });
+
+  /// Kart/özet metni: "Manikür + Cilt Bakımı".
+  String get servicesLabel {
+    if (services.isNotEmpty) {
+      return services.map((item) => item.name).join(' + ');
+    }
+    return service?.name ?? '-';
+  }
 
   bool get isUpcoming =>
       (status == 'PENDING' || status == 'CONFIRMED') &&

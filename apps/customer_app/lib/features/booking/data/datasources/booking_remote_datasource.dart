@@ -8,14 +8,14 @@ abstract class BookingRemoteDataSource {
   Future<List<BookingSlot>> getAvailableSlots({
     required String salonId,
     required String staffId,
-    required String serviceId,
+    required List<String> serviceIds,
     required String date,
   });
 
   Future<String> createBooking({
     required String salonId,
     String? staffId,
-    required String serviceId,
+    required List<String> serviceIds,
     required String date,
     required String startTime,
     String? note,
@@ -31,7 +31,7 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
   Future<List<BookingSlot>> getAvailableSlots({
     required String salonId,
     required String staffId,
-    required String serviceId,
+    required List<String> serviceIds,
     required String date,
   }) async {
     final response = await _apiClient.get(
@@ -39,7 +39,8 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
       queryParameters: {
         'salonId': salonId,
         'staffId': staffId,
-        'serviceId': serviceId,
+        // Birden fazla hizmet tek randevuda: API virgüllü liste bekliyor
+        'serviceIds': serviceIds.join(','),
         'date': date,
       },
     );
@@ -54,14 +55,14 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
   Future<String> createBooking({
     required String salonId,
     String? staffId,
-    required String serviceId,
+    required List<String> serviceIds,
     required String date,
     required String startTime,
     String? note,
   }) async {
     final body = <String, dynamic>{
       'salonId': salonId,
-      'serviceId': serviceId,
+      'serviceIds': serviceIds,
       'date': date,
       'startTime': startTime,
       'staffId': ?staffId,

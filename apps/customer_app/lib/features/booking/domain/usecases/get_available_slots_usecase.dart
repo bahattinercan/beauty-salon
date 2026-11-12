@@ -12,13 +12,13 @@ class GetAvailableSlotsUseCase {
   Future<Either<Failure, List<BookingSlot>>> call({
     required String salonId,
     required String staffId,
-    required String serviceId,
+    required List<String> serviceIds,
     required String date,
   }) =>
       _repository.getAvailableSlots(
         salonId: salonId,
         staffId: staffId,
-        serviceId: serviceId,
+        serviceIds: serviceIds,
         date: date,
       );
 }

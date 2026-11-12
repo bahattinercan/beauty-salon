@@ -23,14 +23,14 @@ void main() {
     when(() => mockRepo.getAvailableSlots(
       salonId: any(named: 'salonId'),
       staffId: any(named: 'staffId'),
-      serviceId: any(named: 'serviceId'),
+      serviceIds: any(named: 'serviceIds'),
       date: any(named: 'date'),
     )).thenAnswer((_) async => const Right([tSlot]));
 
     final result = await sut(
       salonId: 's1',
       staffId: 'st1',
-      serviceId: 'sv1',
+      serviceIds: const ['sv1'],
       date: '2026-01-01',
     );
 
@@ -38,7 +38,7 @@ void main() {
     verify(() => mockRepo.getAvailableSlots(
       salonId: 's1',
       staffId: 'st1',
-      serviceId: 'sv1',
+      serviceIds: const ['sv1'],
       date: '2026-01-01',
     )).called(1);
   });
@@ -47,14 +47,14 @@ void main() {
     when(() => mockRepo.getAvailableSlots(
       salonId: any(named: 'salonId'),
       staffId: any(named: 'staffId'),
-      serviceId: any(named: 'serviceId'),
+      serviceIds: any(named: 'serviceIds'),
       date: any(named: 'date'),
     )).thenAnswer((_) async => const Right(<BookingSlot>[]));
 
     final result = await sut(
       salonId: 's1',
       staffId: 'st1',
-      serviceId: 'sv1',
+      serviceIds: const ['sv1'],
       date: '2026-01-01',
     );
 
@@ -65,12 +65,12 @@ void main() {
     when(() => mockRepo.getAvailableSlots(
       salonId: any(named: 'salonId'),
       staffId: any(named: 'staffId'),
-      serviceId: any(named: 'serviceId'),
+      serviceIds: any(named: 'serviceIds'),
       date: any(named: 'date'),
     )).thenAnswer((_) async => const Left(ServerFailure('Sunucu hatası')));
 
     expect(
-      await sut(salonId: 's1', staffId: 'st1', serviceId: 'sv1', date: '2026-01-01'),
+      await sut(salonId: 's1', staffId: 'st1', serviceIds: const ['sv1'], date: '2026-01-01'),
       const Left(ServerFailure('Sunucu hatası')),
     );
   });
@@ -79,14 +79,14 @@ void main() {
     when(() => mockRepo.getAvailableSlots(
       salonId: any(named: 'salonId'),
       staffId: any(named: 'staffId'),
-      serviceId: any(named: 'serviceId'),
+      serviceIds: any(named: 'serviceIds'),
       date: any(named: 'date'),
     )).thenAnswer((_) async => const Left(NetworkFailure()));
 
     final result = await sut(
       salonId: 's1',
       staffId: 'st1',
-      serviceId: 'sv1',
+      serviceIds: const ['sv1'],
       date: '2026-01-01',
     );
 

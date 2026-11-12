@@ -3,17 +3,19 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/utils/time_format.dart';
 import '../../../../core/widgets/category_icon.dart';
-import '../../../salon_detail/domain/entities/salon_detail.dart';
 import '../providers/booking_provider.dart';
 
 class ServiceBar extends StatelessWidget {
-  final SalonDetailService service;
+  final BookingState state;
 
-  const ServiceBar({super.key, required this.service});
+  const ServiceBar({super.key, required this.state});
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final services = state.services;
+    if (services.isEmpty) return const SizedBox.shrink();
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -24,14 +26,28 @@ class ServiceBar extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              service.name,
-              style: const TextStyle(
-                  color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  services.length == 1 ? services.first.name : state.servicesLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${services.length} ${S.of(context).bookingServiceCountSuffix}'
+                  ' • ${formatDuration(state.totalDurationMinutes)}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
             ),
           ),
           Text(
-            '${service.price.toStringAsFixed(0)} ₺',
+            '${state.totalPrice.toStringAsFixed(0)} ₺',
             style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
           ),
         ],
@@ -54,17 +70,27 @@ class ServiceStep extends StatelessWidget {
 
     if (services.isEmpty) return Center(child: Text(s.bookingNoServices));
 
-    return ListView.builder(
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+      child: Text(
+        s.bookingSelectServices,
+        style: TextStyle(fontSize: 13, color: colors.textSecondary),
+      ),
+    );
+
+    final list = ListView.builder(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
       itemCount: services.length,
       itemBuilder: (context, i) {
         final service = services[i];
-        final isSelected = state.serviceIndex == i;
+        final isSelected = state.isServiceSelected(i);
+        final atLimit = !isSelected && state.serviceIndexes.length >= maxServicesPerBooking;
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: GestureDetector(
-            onTap: () => onSelect(i),
+            // Seçim sırası korunur; sınıra ulaşınca yeni hizmet eklenemez
+            onTap: atLimit ? null : () => onSelect(i),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.all(16),
@@ -137,10 +163,12 @@ class ServiceStep extends StatelessWidget {
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 200),
                     child: isSelected
-                        ? Icon(Icons.check_circle,
+                        ? Icon(Icons.check_box,
                             color: colors.primary, size: 24, key: const ValueKey(true))
-                        : Icon(Icons.circle_outlined,
-                            color: colors.textHint, size: 24, key: const ValueKey(false)),
+                        : Icon(Icons.check_box_outline_blank,
+                            color: atLimit ? colors.textHint.withValues(alpha: 0.4) : colors.textHint,
+                            size: 24,
+                            key: const ValueKey(false)),
                   ),
                 ],
               ),
@@ -148,6 +176,13 @@ class ServiceStep extends StatelessWidget {
           ),
         );
       },
+    );
+
+    return Column(
+      children: [
+        header,
+        Expanded(child: list),
+      ],
     );
   }
 }

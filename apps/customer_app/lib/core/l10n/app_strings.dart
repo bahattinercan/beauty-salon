@@ -340,6 +340,11 @@ class S {
   String get bookingStepDateTime => isEn ? 'Date/Time'                : 'Tarih/Saat';
   String get bookingStepConfirm => isEn ? 'Confirm'                   : 'Onay';
   String get bookingNoServices  => isEn ? 'No services found for this salon.' : 'Bu salon için hizmet bulunamadı.';
+  String get bookingSelectServices => isEn ? 'Select services (you can pick more than one)' : 'Hizmet seçin (birden fazla seçebilirsiniz)';
+  String get bookingServiceCountSuffix => isEn ? 'service(s)' : 'hizmet';
+  String get bookingTotal       => isEn ? 'Total'                      : 'Toplam';
+  String get bookingMaxServices => isEn ? 'You can pick up to 5 services in one appointment.' : 'Bir randevuda en fazla 5 hizmet seçebilirsiniz.';
+  String get bookingNoCapableStaff => isEn ? 'No single staff member performs all selected services. Try fewer services or another staff member.' : 'Seçilen hizmetlerin tamamını sunan tek bir çalışan yok. Hizmet sayısını azaltın veya başka bir çalışan seçin.';
   String get bookingAnyStaff    => isEn ? 'Any Staff'                 : 'Fark Etmez';
   String get bookingAnyStaffSub => isEn ? 'Available staff will be assigned automatically' : 'Uygun çalışan otomatik atanır';
   String get bookingSelectDate  => isEn ? 'Select Date'               : 'Tarih Seçin';
