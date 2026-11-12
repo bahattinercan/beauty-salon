@@ -19,6 +19,7 @@ import AppointmentActions, {
 } from "@/components/appointments/AppointmentActions";
 import AppointmentDetailDialog from "@/components/appointments/AppointmentDetailDialog";
 import useDebouncedValue from "@/lib/useDebouncedValue";
+import { serviceNamesOf, totalPriceOf } from "@/lib/appointmentServices";
 import type { Locale } from "@/lib/i18n";
 import { useI18n } from "@/providers/LocaleProvider";
 import type { AppointmentStatus } from "@/lib/enums";
@@ -49,6 +50,9 @@ interface ApiAppointment {
   salon?: { name: string };
   staff?: { fullName: string };
   service?: { name: string; price: number };
+  /** Çoklu hizmet: seçim sırasına göre tüm hizmetler (yeni sözleşme). */
+  services?: { id: string; name: string; price: number; durationMinutes?: number }[];
+  totalPrice?: number;
   note?: string | null;
   cancellationReason?: string | null;
   createdAt?: string;
@@ -357,7 +361,7 @@ export default function AppointmentsPage() {
       cell: (appointment) => (
         <div className="min-w-0">
           <div className="truncate font-semibold text-fg">{appointment.salon?.name ?? "—"}</div>
-          <div className="truncate text-xs text-fg-muted">{appointment.service?.name ?? "—"}</div>
+          <div className="truncate text-xs text-fg-muted">{serviceNamesOf(appointment)}</div>
         </div>
       ),
     },
@@ -395,7 +399,7 @@ export default function AppointmentsPage() {
       header: t("appointments.columns.price"),
       align: "right",
       cell: (appointment) => (
-        <span className="tnum font-semibold">{money(appointment.service?.price ?? 0, locale)}</span>
+        <span className="tnum font-semibold">{money(totalPriceOf(appointment), locale)}</span>
       ),
     },
     {

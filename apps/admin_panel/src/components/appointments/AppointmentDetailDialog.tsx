@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { totalPriceOf } from "@/lib/appointmentServices";
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import { StatusBadge, APPOINTMENT_STATUS, localizeStatusMap } from '@/components/ui/Badge';
@@ -27,6 +28,8 @@ export interface AppointmentDetail {
   salon?: { name: string };
   staff?: { fullName: string };
   service?: { name: string; price: number };
+  services?: { id: string; name: string; price?: number; durationMinutes?: number }[];
+  totalPrice?: number;
   note?: string | null;
   cancellationReason?: string | null;
   createdAt?: string;
@@ -104,13 +107,30 @@ export default function AppointmentDetailDialog({
             )}
           </Row>
           <Row label={t('appointments.detail.salon')}>{appointment.salon?.name ?? EMPTY}</Row>
-          <Row label={t('appointments.detail.service')}>{appointment.service?.name ?? EMPTY}</Row>
+          <Row label={t('appointments.detail.service')}>
+            {appointment.services?.length ? (
+              <ul className="space-y-1">
+                {appointment.services.map((item) => (
+                  <li key={item.id}>
+                    {item.name}
+                    {typeof item.price === 'number' ? (
+                      <span className="ml-2 text-fg-muted">{money(item.price, locale)}</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              appointment.service?.name ?? EMPTY
+            )}
+          </Row>
           <Row label={t('appointments.detail.staff')}>{appointment.staff?.fullName ?? EMPTY}</Row>
           <Row label={t('appointments.detail.when')}>
             {`${formatDate(appointment.date, locale)} ${appointment.startTime.slice(0, 5)}–${appointment.endTime.slice(0, 5)}`}
           </Row>
           <Row label={t('appointments.detail.price')}>
-            {typeof appointment.service?.price === 'number' ? money(appointment.service.price, locale) : EMPTY}
+            {appointment.services?.length || typeof appointment.service?.price === 'number'
+              ? money(totalPriceOf(appointment), locale)
+              : EMPTY}
           </Row>
           <Row label={t('appointments.detail.status')}>
             <StatusBadge map={statusMap} value={appointment.status} />
