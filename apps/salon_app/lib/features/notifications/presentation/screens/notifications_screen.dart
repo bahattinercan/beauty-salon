@@ -115,7 +115,7 @@ class NotificationBellButton extends ConsumerWidget {
       children: [
         IconButton(
           tooltip: 'Bildirimler',
-          icon: Icon(Icons.notifications_outlined, color: c.onPrimary),
+          icon: Icon(Icons.notifications_outlined, color: c.onBanner),
           onPressed: onPressed ?? () => context.push('/notifications'),
         ),
         if (count > 0)

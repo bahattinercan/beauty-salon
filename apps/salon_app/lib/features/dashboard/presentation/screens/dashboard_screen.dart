@@ -28,7 +28,10 @@ class DashboardScreen extends ConsumerWidget {
           slivers: [
             _GradientHeader(salonAsync: salonAsync, s: s),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+              // Alt dolgu 24: gezinme çubuğu gerçek `bottomNavigationBar`, gövde
+              // yüksekliğinden zaten düşüyor. Eski 100 değeri içeriği gereksiz
+              // uzatıp boş durumu ekran sınırında yarım bırakıyordu.
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
                   dashAsync.when(
@@ -56,7 +59,7 @@ class DashboardScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  Text(s.weeklyChart, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: c.onBanner)),
+                  Text(s.weeklyChart, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: c.textPrimary)),
                   const SizedBox(height: 12),
                   dashAsync.when(
                     loading: () => Container(height: 200, decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(2))),
@@ -189,9 +192,9 @@ class _GradientHeader extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(s.helloOwner, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: c.onPrimary)),
+                  Text(s.helloOwner, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: c.onBanner)),
                   const SizedBox(height: 4),
-                  Text(salon?.name ?? '...', style: TextStyle(fontSize: 14, color: c.onPrimary.withValues(alpha: 0.82))),
+                  Text(salon?.name ?? '...', style: TextStyle(fontSize: 14, color: c.onBanner.withValues(alpha: 0.82))),
                 ],
               ),
             ),
@@ -218,16 +221,18 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    // Kompakt: boş durum ekranın alt sınırında yarım kalmasın (ölçüm: 900px
+    // yükseklikte eski 160px'lik blok gövde sınırını aşıyordu).
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 32),
+      padding: const EdgeInsets.symmetric(vertical: 16),
       child: Column(
         children: [
           Container(
-            width: 64, height: 64,
+            width: 48, height: 48,
             decoration: BoxDecoration(color: c.secondary, borderRadius: BorderRadius.circular(2)),
-            child: Icon(Icons.event_available_rounded, size: 32, color: c.primary),
+            child: Icon(Icons.event_available_rounded, size: 24, color: c.primary),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Text(message, style: TextStyle(color: c.textSecondary, fontSize: 14)),
         ],
       ),

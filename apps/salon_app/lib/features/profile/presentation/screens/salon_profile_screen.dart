@@ -77,16 +77,16 @@ class SalonProfileScreen extends ConsumerWidget {
                               resolveMediaUrl(salon!.logoUrl),
                               fit: BoxFit.cover,
                               errorBuilder: (_, _, _) =>
-                                  Icon(Icons.store_rounded, size: 44, color: c.onPrimary),
+                                  Icon(Icons.store_rounded, size: 44, color: c.onBanner),
                             ),
                           )
-                        : Icon(Icons.store_rounded, size: 44, color: c.onPrimary),
+                        : Icon(Icons.store_rounded, size: 44, color: c.onBanner),
                   ),
                   const SizedBox(height: 14),
-                  Text(salon?.name ?? '...', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.onPrimary)),
+                  Text(salon?.name ?? '...', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.onBanner)),
                   const SizedBox(height: 4),
                   if (salon?.address != null)
-                    Text(salon!.address!, style: TextStyle(fontSize: 13, color: c.onPrimary.withValues(alpha: 0.82)), textAlign: TextAlign.center),
+                    Text(salon!.address!, style: TextStyle(fontSize: 13, color: c.onBanner.withValues(alpha: 0.82)), textAlign: TextAlign.center),
                   const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -97,9 +97,9 @@ class SalonProfileScreen extends ConsumerWidget {
                           decoration: BoxDecoration(color: c.onBanner.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6)),
                           child: Row(
                             children: [
-                              Icon(Icons.check_circle_rounded, size: 14, color: c.onPrimary),
+                              Icon(Icons.check_circle_rounded, size: 14, color: c.onBanner),
                               const SizedBox(width: 4),
-                              Text(s.verified, style: TextStyle(fontSize: 12, color: c.onPrimary, fontWeight: FontWeight.w600)),
+                              Text(s.verified, style: TextStyle(fontSize: 12, color: c.onBanner, fontWeight: FontWeight.w600)),
                             ],
                           ),
                         ),
@@ -111,7 +111,7 @@ class SalonProfileScreen extends ConsumerWidget {
                           children: [
                             Icon(Icons.star_rounded, size: 14, color: c.starFilled),
                             const SizedBox(width: 4),
-                            Text((salon?.ratingAvg ?? 0).toStringAsFixed(1), style: TextStyle(fontSize: 12, color: c.onPrimary, fontWeight: FontWeight.w600)),
+                            Text((salon?.ratingAvg ?? 0).toStringAsFixed(1), style: TextStyle(fontSize: 12, color: c.onBanner, fontWeight: FontWeight.w600)),
                           ],
                         ),
                       ),
@@ -238,35 +238,42 @@ class SalonProfileScreen extends ConsumerWidget {
           padding: const EdgeInsets.only(left: 4, bottom: 8),
           child: Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.textSecondary)),
         ),
+        // Gölge Container'da, yüzey Material'de: ListTile arka planını/ink
+        // efektini en yakın Material üstüne çizer. Yüzey DecoratedBox'ta kalınca
+        // Flutter "ink splashes may be invisible" uyarısı veriyordu.
         Container(
           decoration: BoxDecoration(
-            color: c.surface,
             borderRadius: BorderRadius.circular(2),
             boxShadow: [BoxShadow(color: c.shadowRaised, blurRadius: 10, offset: const Offset(0, 2))],
           ),
-          child: Column(
-            children: items.asMap().entries.map((entry) {
-              final index = entry.key;
-              final item = entry.value;
-              return Column(
-                children: [
-                  ListTile(
-                    leading: Container(
-                      width: 38, height: 38,
-                      decoration: BoxDecoration(color: c.secondary, borderRadius: BorderRadius.circular(4)),
-                      child: Icon(item.icon, color: c.primary, size: 20),
+          child: Material(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(2),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: items.asMap().entries.map((entry) {
+                final index = entry.key;
+                final item = entry.value;
+                return Column(
+                  children: [
+                    ListTile(
+                      leading: Container(
+                        width: 38, height: 38,
+                        decoration: BoxDecoration(color: c.secondary, borderRadius: BorderRadius.circular(4)),
+                        child: Icon(item.icon, color: c.primary, size: 20),
+                      ),
+                      title: Text(item.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                      subtitle: item.subtitle.isNotEmpty
+                          ? Text(item.subtitle, style: TextStyle(fontSize: 12, color: c.textSecondary))
+                          : null,
+                      trailing: Icon(Icons.chevron_right, color: c.textHint, size: 20),
+                      onTap: item.onTap,
                     ),
-                    title: Text(item.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                    subtitle: item.subtitle.isNotEmpty
-                        ? Text(item.subtitle, style: TextStyle(fontSize: 12, color: c.textSecondary))
-                        : null,
-                    trailing: Icon(Icons.chevron_right, color: c.textHint, size: 20),
-                    onTap: item.onTap,
-                  ),
-                  if (index < items.length - 1) Divider(height: 1, indent: 66, color: c.surfaceVariant),
-                ],
-              );
-            }).toList(),
+                    if (index < items.length - 1) Divider(height: 1, indent: 66, color: c.surfaceVariant),
+                  ],
+                );
+              }).toList(),
+            ),
           ),
         ),
       ],

@@ -124,6 +124,25 @@ final authProvider = AsyncNotifierProvider<AuthNotifier, AuthState>(AuthNotifier
 - **Role check**: only `SALON_OWNER` role allowed
 - **State**: `AuthState(isLoggedIn, salonOwnerId?, fullName?)`
 - **Login** → `/auth/login` → store tokens + user info → update state → redirect to `/dashboard`
+
+### Tema (light/dark) renk kuralı
+
+Üç arayüz aynı rol sözlüğünü kullanır (`apps/salon_app/lib/app/theme/app_colors.dart`,
+`customer_app`, admin `globals.css`). Metin/ikon rengi **hangi yüzeyin üstünde** olduğuna göre seçilir:
+
+| Yüzey | Metin/ikon tokenı |
+|---|---|
+| `surface` / `background` / `surfaceVariant` / `secondary` | `textPrimary` / `textSecondary` / `textHint` |
+| `headerGradient` / `bannerGradient` (iki temada da **koyu**) | `onBanner` |
+| `primary` / `primaryGradient` / `ctaGradient` / `info-success-warning` gradyanları | `onPrimary` |
+| `accentLime` dolgusu | `onAccentLime` |
+| `navPill` | `onNavPill` / `onNavPillMuted` |
+
+`onPrimary` dark temada **koyudur** (marka açılır), bu yüzden koyu lacivert header üstüne yazılamaz;
+tersi de geçerli: `onBanner` beyazdır, açık yüzeyde kullanılamaz. 2026-11-12'de bu kural ihlal
+edildiği için dashboard/profil/login/register başlıkları dark temada okunmuyordu ve "Haftalık
+Randevu" başlığı açık temada beyaz kalmıştı; düzeltildi. Palet + gradyan çiftleri
+`test/app/theme/app_colors_test.dart` ile ölçülür (AA altı çift testi kırar).
 - **Logout** → `deleteAll()` from secure storage → reset to initial state
 - **Password change** → `/auth/change-password`
 - **Forgot password** → `/auth/forgot-password`
