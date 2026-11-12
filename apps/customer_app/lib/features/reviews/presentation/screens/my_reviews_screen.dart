@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/h_scroll.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
@@ -123,9 +124,10 @@ class _ReviewCard extends StatelessWidget {
               ],
               if (review.images.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                SizedBox(
+                HScroll(
                   height: 88,
-                  child: ListView(
+                  builder: (context, controller) => ListView(
+                    controller: controller,
                     scrollDirection: Axis.horizontal,
                     children: review.images.map((url) => Padding(
                       padding: const EdgeInsets.only(right: 8),

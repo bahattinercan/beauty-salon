@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/widgets/h_scroll.dart';
 import '../../domain/entities/booking_slot.dart';
 
 class DateStrip extends StatelessWidget {
@@ -14,9 +15,10 @@ class DateStrip extends StatelessWidget {
     final colors = AppColors.of(context);
     final dayAbbrs = S.of(context).dayAbbrs(context);
 
-    return SizedBox(
+    return HScroll(
       height: 80,
-      child: ListView.builder(
+      builder: (context, controller) => ListView.builder(
+        controller: controller,
         scrollDirection: Axis.horizontal,
         itemCount: 14,
         itemBuilder: (context, index) {

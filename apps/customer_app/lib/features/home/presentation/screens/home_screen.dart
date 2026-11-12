@@ -9,6 +9,7 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/l10n/category_labels.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/widgets/category_icon.dart';
+import '../../../../core/widgets/h_scroll.dart';
 import '../../../../core/widgets/salon_card.dart';
 import '../../../../core/widgets/salon_card_shimmer.dart';
 import '../../../favorites/presentation/providers/favorites_provider.dart';
@@ -76,9 +77,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.only(top: 20, bottom: 4),
-                child: SizedBox(
+                child: HScroll(
                   height: 92,
-                  child: ListView.builder(
+                  builder: (context, controller) => ListView.builder(
+                    controller: controller,
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     itemCount: categories.length + 1,
@@ -175,13 +177,18 @@ class _SalonListShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.builder(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      itemCount: 3,
-      itemBuilder: (_, _) => const Padding(
-        padding: EdgeInsets.only(right: 16),
-        child: SalonCardShimmer(),
+    // İskelet de kaydırılabilir olmalı ki yükleme sırasında şerit "donuk" görünmesin
+    return HScroll(
+      height: SalonCard.preferredHeight,
+      builder: (context, controller) => ListView.builder(
+        controller: controller,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        itemCount: 3,
+        itemBuilder: (_, _) => const Padding(
+          padding: EdgeInsets.only(right: 16),
+          child: SalonCardShimmer(),
+        ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/h_scroll.dart';
 import '../../../../core/widgets/salon_card.dart';
 import '../../../salon_discovery/domain/entities/salon.dart';
 
@@ -24,10 +25,11 @@ class SalonCarousel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    return HScroll(
       // Kart gövdesi ~90px: sabit 260 yerine medya+gövde toplamı.
       height: SalonCard.preferredHeight,
-      child: ListView.builder(
+      builder: (context, controller) => ListView.builder(
+        controller: controller,
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         itemCount: items.length,

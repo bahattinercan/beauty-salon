@@ -145,6 +145,23 @@ async function main() {
         await sleep(step.wait || 1500);
         console.log(`${tag} dy=${step.dy}`);
         break;
+      case 'wheel':
+        // Yatay/dikey tekerlek: yatay şeritlerin fare tekerleğiyle kaydığını ölçmek için
+        await cdp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: step.x || 195, y: step.y || 400, deltaX: step.dx || 0, deltaY: step.dy || 0 });
+        await sleep(step.wait || 1200);
+        console.log(`${tag} wheel dx=${step.dx || 0} dy=${step.dy || 0} @${step.x || 195},${step.y || 400}`);
+        break;
+      case 'drag':
+        // Fareyle sürükleme: down -> N hareket -> up
+        await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: step.x, y: step.y, button: 'left', clickCount: 1, buttons: 1 });
+        for (let i = 1; i <= 8; i += 1) {
+          await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: step.x + ((step.dx || 0) * i) / 8, y: step.y + ((step.dy || 0) * i) / 8, button: 'left', buttons: 1 });
+          await sleep(25);
+        }
+        await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: step.x + (step.dx || 0), y: step.y + (step.dy || 0), button: 'left', clickCount: 1, buttons: 1 });
+        await sleep(step.wait || 1200);
+        console.log(`${tag} drag ${step.x},${step.y} -> +${step.dx || 0},+${step.dy || 0}`);
+        break;
       case 'type':
         await cdp.send('Input.insertText', { text: step.text });
         await sleep(step.wait || 400);

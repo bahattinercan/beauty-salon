@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/network/media_url.dart';
+import '../../../../core/widgets/h_scroll.dart';
 
 class GalleryStrip extends StatelessWidget {
   final List<String> images;
@@ -11,9 +12,10 @@ class GalleryStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
 
-    return SizedBox(
+    return HScroll(
       height: 90,
-      child: ListView.separated(
+      builder: (context, controller) => ListView.separated(
+        controller: controller,
         scrollDirection: Axis.horizontal,
         itemCount: images.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),

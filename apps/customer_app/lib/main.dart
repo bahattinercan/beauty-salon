@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/widgets/h_scroll.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +32,8 @@ class BeautySalonApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Beauty Salon',
       debugShowCheckedModeBanner: false,
+      // Web/masaüstünde fareyle sürükleme: yatay şeritler kaydırılabilsin
+      scrollBehavior: const AppScrollBehavior(),
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
