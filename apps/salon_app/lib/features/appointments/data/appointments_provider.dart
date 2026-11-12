@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_provider.dart';
+import '../../../core/utils/appointment_services.dart';
 import '../../salon/data/salon_provider.dart';
 
 class SalonAppointment {
@@ -37,8 +38,9 @@ class SalonAppointment {
         status: j['status']?.toString() ?? 'PENDING',
         customerName: j['customer']?['fullName']?.toString() ?? 'Müşteri',
         customerPhone: j['customer']?['phone']?.toString(),
-        serviceName: j['service']?['name']?.toString() ?? '',
-        servicePrice: (j['service']?['price'] as num?)?.toDouble() ?? 0,
+        // Çoklu hizmette "A + B", eski kayıtta ana hizmet adı
+        serviceName: servicesLabelFromJson(j),
+        servicePrice: servicesTotalPriceFromJson(j),
         staffName: j['staff']?['fullName']?.toString(),
         note: j['note']?.toString(),
       );

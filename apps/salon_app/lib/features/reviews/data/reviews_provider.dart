@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_provider.dart';
+import '../../../core/utils/appointment_services.dart';
 import '../../salon/data/salon_provider.dart';
 
 class SalonReview {
@@ -29,7 +30,9 @@ class SalonReview {
         rating: (j['rating'] as num?)?.toDouble() ?? 0,
         comment: j['comment']?.toString(),
         replyText: j['salonReply']?.toString(),
-        serviceName: j['appointment']?['service']?['name']?.toString(),
+        serviceName: j['appointment'] is Map<String, dynamic>
+            ? servicesLabelFromJson(j['appointment'] as Map<String, dynamic>)
+            : null,
         createdAt: DateTime.tryParse(j['createdAt']?.toString() ?? '') ?? DateTime.now(),
       );
 }

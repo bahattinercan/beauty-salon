@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_provider.dart';
+import '../../../core/utils/appointment_services.dart';
 import '../../salon/data/salon_provider.dart';
 
 class DashboardAppointment {
@@ -35,11 +36,11 @@ class DashboardAppointment {
       endTime: j['endTime']?.toString() ?? '',
       customerName: j['customer']?['fullName']?.toString() ?? 'Müşteri',
       customerPhone: j['customer']?['phone']?.toString(),
-      serviceName: j['service']?['name']?.toString() ?? '',
+      serviceName: servicesLabelFromJson(j),
       staffName: j['staff']?['fullName']?.toString(),
       status: j['status']?.toString() ?? 'PENDING',
       date: j['date']?.toString() ?? '',
-      servicePrice: (j['service']?['price'] as num?)?.toDouble(),
+      servicePrice: servicesTotalPriceFromJson(j),
     );
   }
 }
