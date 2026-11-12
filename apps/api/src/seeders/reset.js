@@ -21,6 +21,7 @@ const seed = require('./seed');
 // FK sırası, çocuklar önce. Yalnız `DELETE` dalı için gerekli; TRUNCATE için referans.
 const DATA_TABLES = [
   'reviews',
+  'appointment_services',
   'appointments',
   'staff_services',
   'favorites',

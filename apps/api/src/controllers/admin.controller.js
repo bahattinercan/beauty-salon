@@ -1,7 +1,8 @@
 const { sequelize } = require('../config/database');
 const { Op } = require('sequelize');
-const { User, Salon, Appointment, Review, Staff, Service } = require('../models');
+const { User, Salon, Appointment, AppointmentService, Review, Staff, Service } = require('../models');
 const { successResponse, paginate, paginatedResponse } = require('../utils/helpers');
+const { serializeAppointment, appointmentItemsInclude } = require('../utils/appointmentSerializer');
 
 // Paneldeki türetilmiş durum -> Salon kolonları (AP-007 §4.1)
 const SALON_STATUS_FILTERS = {
@@ -85,11 +86,18 @@ const getDashboard = async (req, res, next) => {
           { model: Salon, as: 'salon', attributes: ['name'] },
         ],
       }),
-      // Revenue: sum of service prices for COMPLETED appointments
+      // Revenue: COMPLETED randevuların toplam tutarı. Çoklu hizmette `total_price`
+      // tüm hizmetlerin toplamıdır; eski kayıtlarda ana hizmetin fiyatına düşer.
       Appointment.findAll({
         where: { status: 'COMPLETED' },
         attributes: [
-          [sequelize.fn('SUM', sequelize.col('service.price')), 'totalRevenue'],
+          [
+            sequelize.fn(
+              'SUM',
+              sequelize.fn('COALESCE', sequelize.col('Appointment.total_price'), sequelize.col('service.price'))
+            ),
+            'totalRevenue',
+          ],
           [sequelize.fn('COUNT', sequelize.col('Appointment.id')), 'completedCount'],
         ],
         include: [
@@ -300,7 +308,10 @@ const getAllAppointments = async (req, res, next) => {
           { model: User, as: 'customer', attributes: ['fullName', 'email'] },
           { model: Salon, as: 'salon', attributes: ['name'] },
           { model: Staff, as: 'staff', attributes: ['fullName'] },
+          // `service` arama filtresi (`lowerLike('service.name')`) için gerekli;
+          // yanıtta serializer çoklu hizmet listesini üretir.
           { model: Service, as: 'service', attributes: ['name', 'price'] },
+          appointmentItemsInclude,
         ],
         order: orderClause,
         limit,
@@ -346,7 +357,7 @@ const getAllAppointments = async (req, res, next) => {
     APPOINTMENT_STATUS_VALUES.forEach((value) => { counts[value] = 0; });
     statusRows.forEach((row) => { counts[row.status] = parseInt(row.n, 10); });
 
-    const payload = paginatedResponse(result.rows, result.count, page, limit);
+    const payload = paginatedResponse(result.rows.map(serializeAppointment), result.count, page, limit);
     payload.meta.counts = counts;
     payload.meta.salons = salons.map((salon) => ({ id: salon.id, name: salon.name }));
     payload.meta.staff = staffMembers.map((member) => ({ id: member.id, fullName: member.fullName }));

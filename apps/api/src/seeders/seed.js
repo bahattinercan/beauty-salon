@@ -8,6 +8,7 @@ const {
   Service,
   StaffService,
   Appointment,
+  AppointmentService,
   Review,
 } = require('../models');
 const { sequelize } = require('../config/database');
@@ -473,6 +474,24 @@ const seed = async () => {
         startTime: r.startTime,
         endTime: r.endTime,
         status: 'COMPLETED',
+      });
+    }
+
+    // Hizmet satırı + toplamlar (çoklu hizmet şeması): seed verisi tek hizmetlidir
+    const item = await AppointmentService.findOne({ where: { appointment_id: appointment.id } });
+    if (!item) {
+      await AppointmentService.create({
+        appointmentId: appointment.id,
+        serviceId: service.id,
+        price: service.price,
+        durationMinutes: service.durationMinutes,
+        position: 0,
+      });
+    }
+    if (appointment.totalPrice === null || appointment.totalDurationMinutes === null) {
+      await appointment.update({
+        totalPrice: service.price,
+        totalDurationMinutes: service.durationMinutes,
       });
     }
 

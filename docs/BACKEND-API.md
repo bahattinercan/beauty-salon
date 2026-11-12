@@ -483,18 +483,27 @@ Base: `http://localhost:3000/api/v1`
 | PATCH | `/appointments/:id/cancel` | required (sahiplik) | İptal (`reason` opsiyonel) |
 
 **POST /appointments kuralları (sırayla):**
-1. `serviceId` var ve `isActive` olmalı → 404
+1. Gövde `serviceIds: [uuid]` (yeni, 1–5 hizmet) **veya** `serviceId` (tek, geriye dönük) taşır;
+   aynı hizmet iki kez seçilemez → 400. Tüm hizmetler var ve `isActive` olmalı → 404
 2. Tarih geçmiş olamaz → 400
-3. `endTime` = `startTime + service.durationMinutes` (HH:MM)
-4. Salon `isActive && isVerified` olmalı → 404
-5. Salonun o günkü `workingHours` içinde olmalı → 400 *(gün tanımı yoksa kontrol **atlanır**)*
-6. `StaffService` üzerinden bu hizmeti sunan, **bu salona ait** aktif çalışanlar aday listesi olur (`fullName ASC`):
+3. `endTime` = `startTime + Σ service.durationMinutes`; `totalPrice` = `Σ price`,
+   `totalDurationMinutes` = toplam süre. Hizmetler tek randevuda **sırayla** yapılır
+4. Salon `isActive && isVerified` olmalı → 404; tüm hizmetler randevunun salonuna ait olmalı → 400
+5. Salonun o günkü `workingHours` içinde olmalı (toplam süre kapanışa sığmalı) → 400 *(gün tanımı yoksa 400 — kapalı gün)*
+6. `StaffService` üzerinden **seçilen hizmetlerin tamamını** sunan, **bu salona ait** aktif çalışanlar aday listesi olur (kesişim, `fullName ASC`):
    - `staffId` verilirse adaylar arasında olmalı → yoksa 400
    - `staffId` verilmezse ilk boş aday otomatik atanır; hiç boş yoksa 409
 7. Aynı çalışan için `PENDING/CONFIRMED` çakışma → 409
-8. Oluşturulur → 201, `status = PENDING`
+8. `appointment_services` satırları yazılır (`price`/`duration_minutes`/`position` snapshot) → 201, `status = PENDING`
 
-> Staff salon uyumu artık kontrol ediliyor (adaylar `salon_id` ile filtrelenir). **`serviceId`'nin `salonId` ile uyumu hâlâ doğrulanmaz.**
+> Yanıt sözleşmesi: `services[]` (seçim sırasına göre), `totalPrice`, `totalDurationMinutes`
+> ve geriye dönük uyumluluk için `service` (ilk hizmet) döner. Ortak serializer:
+> `apps/api/src/utils/appointmentSerializer.js`. Şema: `appointment_services` tablosu
+> (migration `20261112000019-create-appointment-services.js`), `appointments.total_price` /
+> `total_duration_minutes`.
+>
+> `GET /appointments/available-slots` de `serviceIds=a,b` (virgüllü) kabul eder; slot uzunluğu
+> toplam süredir ve personel havuzu kesişimdir. Testler: `apps/api/tests/appointment-multi-service.test.js`.
 
 **Durum geçişleri:**
 ```

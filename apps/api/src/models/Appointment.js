@@ -31,10 +31,22 @@ const Appointment = sequelize.define('Appointment', {
     allowNull: false,
     field: 'staff_id',
   },
+  // Ana hizmet: çoklu hizmette ilk seçilen hizmet. Geriye dönük uyumluluk için
+  // korunur; gerçek liste `appointment_services` tablosundadır.
   serviceId: {
     type: DataTypes.UUID,
     allowNull: false,
     field: 'service_id',
+  },
+  totalPrice: {
+    type: DataTypes.DECIMAL(10, 2),
+    allowNull: true,
+    field: 'total_price',
+  },
+  totalDurationMinutes: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    field: 'total_duration_minutes',
   },
   date: {
     type: DataTypes.DATEONLY,

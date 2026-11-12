@@ -1,15 +1,93 @@
 const { Op } = require('sequelize');
-const { Appointment, Service, Staff, Salon, StaffService, User } = require('../models');
+const { sequelize } = require('../config/database');
+const { Appointment, AppointmentService, Service, Staff, Salon, StaffService, User } = require('../models');
 const { successResponse } = require('../utils/helpers');
+const { serializeAppointment, appointmentItemsInclude } = require('../utils/appointmentSerializer');
+
+const MAX_SERVICES_PER_APPOINTMENT = 5;
+
+// Gövde `serviceIds: []` (çoklu) veya `serviceId` (tek, geriye dönük) kabul eder.
+// Sorgu parametresinde `serviceIds=a,b` biçimi de desteklenir.
+const resolveServiceIds = (payload) => {
+  const rawValues = [];
+  const push = (value) => {
+    if (value === null || value === undefined || value === '') return;
+    if (Array.isArray(value)) {
+      value.forEach(push);
+      return;
+    }
+    if (typeof value === 'string' && value.includes(',')) {
+      value.split(',').forEach(push);
+      return;
+    }
+    rawValues.push(String(value));
+  };
+
+  push(payload.serviceIds);
+  push(payload.serviceId);
+  return [...new Set(rawValues)];
+};
+
+const toMinutes = (time) => {
+  const [hours, minutes] = String(time).split(':').map(Number);
+  return hours * 60 + minutes;
+};
+
+const toHHmm = (totalMinutes) => {
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+};
+
+/**
+ * Seçilen hizmetlerin TAMAMINI sunan, salona ait ve aktif çalışanlar.
+ * Çoklu hizmette tek randevu tek personelde yürüdüğü için kesişim alınır.
+ */
+const staffServingAllServices = async (serviceIds, salonId) => {
+  const links = await StaffService.findAll({ where: { serviceId: { [Op.in]: serviceIds } } });
+  const perService = serviceIds.map(
+    (id) => new Set(links.filter((link) => link.serviceId === id).map((link) => link.staffId))
+  );
+  const candidates = [...(perService[0] ?? [])].filter((staffId) =>
+    perService.every((set) => set.has(staffId))
+  );
+  if (candidates.length === 0) return [];
+
+  return Staff.findAll({
+    where: { id: { [Op.in]: candidates }, salonId, isActive: true },
+    order: [['fullName', 'ASC']],
+  });
+};
+
+const appointmentIncludes = () => [
+  { model: Salon, as: 'salon', attributes: ['id', 'name', 'phone'] },
+  { model: Staff, as: 'staff', attributes: ['id', 'fullName'] },
+  appointmentItemsInclude,
+];
 
 // POST /appointments
 const create = async (req, res, next) => {
   try {
-    const { salonId, staffId, serviceId, date, startTime, note } = req.body;
+    const { salonId, staffId, date, startTime, note } = req.body;
+    const serviceIds = resolveServiceIds(req.body);
 
-    // 1. Hizmet kontrolü
-    const service = await Service.findByPk(serviceId);
-    if (!service || !service.isActive) {
+    if (serviceIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'En az bir hizmet seçmelisiniz' });
+    }
+    if (serviceIds.length > MAX_SERVICES_PER_APPOINTMENT) {
+      return res.status(400).json({
+        success: false,
+        message: `Bir randevuda en fazla ${MAX_SERVICES_PER_APPOINTMENT} hizmet seçilebilir`,
+      });
+    }
+
+    // 1. Hizmet kontrolü — seçim sırası korunur (ilk hizmet ana hizmet olur)
+    const found = await Service.findAll({ where: { id: { [Op.in]: serviceIds } } });
+    if (found.length !== serviceIds.length) {
+      return res.status(404).json({ success: false, message: 'Hizmet bulunamadı' });
+    }
+    const services = serviceIds.map((id) => found.find((service) => service.id === id));
+    if (services.some((service) => !service || !service.isActive)) {
       return res.status(404).json({ success: false, message: 'Hizmet bulunamadı' });
     }
 
@@ -20,12 +98,12 @@ const create = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Geçmiş bir tarihe randevu alınamaz' });
     }
 
-    // 3. End time hesapla
-    const [startH, startM] = startTime.split(':').map(Number);
-    const totalMinutes = startH * 60 + startM + service.durationMinutes;
-    const endH = Math.floor(totalMinutes / 60);
-    const endM = totalMinutes % 60;
-    const endTime = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+    // 3. Toplam süre ve bitiş saati (hizmetler sırayla yapılır)
+    const totalDurationMinutes = services.reduce((sum, service) => sum + service.durationMinutes, 0);
+    const totalPrice = services.reduce((sum, service) => sum + Number(service.price || 0), 0);
+    const startMinutes = toMinutes(startTime);
+    const totalMinutes = startMinutes + totalDurationMinutes;
+    const endTime = toHHmm(totalMinutes);
 
     // 4. Salon çalışma saatleri kontrolü
     const salon = await Salon.findByPk(salonId);
@@ -37,9 +115,9 @@ const create = async (req, res, next) => {
     const dayOfWeek = dayNames[new Date(date).getDay()];
     const daySchedule = salon.workingHours?.[dayOfWeek];
 
-    // Salon uyumu: hizmet ve (varsa) personel randevunun salonuna ait olmalı (#7)
-    if (service.salonId !== salon.id) {
-      return res.status(400).json({ success: false, message: 'Seçilen hizmet bu salona ait değil' });
+    // Salon uyumu: tüm hizmetler ve (varsa) personel randevunun salonuna ait olmalı (#7)
+    if (services.some((service) => service.salonId !== salon.id)) {
+      return res.status(400).json({ success: false, message: 'Seçilen hizmetlerden biri bu salona ait değil' });
     }
     if (staffId) {
       const staff = await Staff.findByPk(staffId, { attributes: ['id', 'salonId'] });
@@ -57,28 +135,18 @@ const create = async (req, res, next) => {
     const [closeH, closeM] = daySchedule.close.split(':').map(Number);
     const openMin = openH * 60 + openM;
     const closeMin = closeH * 60 + closeM;
-    const startMin = startH * 60 + startM;
 
-    if (startMin < openMin || totalMinutes > closeMin) {
+    if (startMinutes < openMin || totalMinutes > closeMin) {
       return res.status(400).json({ success: false, message: 'Seçilen saat, salonun çalışma saatleri dışında' });
     }
 
     // 5. Çalışan seçimi
-    //    staffId verilmediyse ("herhangi bir çalışan") bu hizmeti sunan,
+    //    staffId verilmediyse ("herhangi bir çalışan") TÜM hizmetleri sunan,
     //    salona ait ve seçilen saatte boş olan ilk çalışan atanır.
-    const serviceStaffIds = (await StaffService.findAll({ where: { serviceId } })).map((ss) => ss.staffId);
-    const candidates = serviceStaffIds.length
-      ? await Staff.findAll({
-          where: { id: serviceStaffIds, salonId, isActive: true },
-          order: [['fullName', 'ASC']],
-        })
-      : [];
+    const candidates = await staffServingAllServices(serviceIds, salonId);
 
-    if (staffId) {
-      const chosen = candidates.find((c) => c.id === staffId);
-      if (!chosen) {
-        return res.status(400).json({ success: false, message: 'Bu çalışan seçilen hizmeti sunmuyor' });
-      }
+    if (staffId && !candidates.some((candidate) => candidate.id === staffId)) {
+      return res.status(400).json({ success: false, message: 'Bu çalışan seçilen hizmetlerin tamamını sunmuyor' });
     }
 
     const isFree = async (candidateId) => {
@@ -106,46 +174,72 @@ const create = async (req, res, next) => {
       if (!resolvedStaffId) {
         return res.status(409).json({
           success: false,
-          message: 'Bu hizmeti sunan hiçbir çalışan seçilen saatte boş değil',
+          message: 'Seçilen hizmetlerin tamamını sunan hiçbir çalışan bu saatte boş değil',
         });
       }
     } else if (!(await isFree(resolvedStaffId))) {
       return res.status(409).json({ success: false, message: 'Seçilen saatte çalışanın başka bir randevusu var (saat çakışması)' });
     }
 
-    // 6. Randevu oluştur
-    const appointment = await Appointment.create({
-      customerId: req.user.id,
-      salonId,
-      staffId: resolvedStaffId,
-      serviceId,
-      date,
-      startTime,
-      endTime,
-      note,
+    // 6. Randevu + hizmet satırları tek transaction'da
+    const appointmentId = await sequelize.transaction(async (transaction) => {
+      const appointment = await Appointment.create({
+        customerId: req.user.id,
+        salonId,
+        staffId: resolvedStaffId,
+        serviceId: services[0].id,
+        totalPrice,
+        totalDurationMinutes,
+        date,
+        startTime,
+        endTime,
+        note,
+      }, { transaction });
+
+      await AppointmentService.bulkCreate(
+        services.map((service, index) => ({
+          appointmentId: appointment.id,
+          serviceId: service.id,
+          price: service.price,
+          durationMinutes: service.durationMinutes,
+          position: index,
+        })),
+        { transaction }
+      );
+
+      return appointment.id;
     });
 
-    const result = await Appointment.findByPk(appointment.id, {
-      include: [
-        { model: Salon, as: 'salon', attributes: ['id', 'name', 'phone'] },
-        { model: Staff, as: 'staff', attributes: ['id', 'fullName'] },
-        { model: Service, as: 'service', attributes: ['id', 'name', 'price', 'durationMinutes'] },
-      ],
-    });
-
-    successResponse(res, result, 201);
+    const result = await Appointment.findByPk(appointmentId, { include: appointmentIncludes() });
+    successResponse(res, serializeAppointment(result), 201);
   } catch (error) {
     next(error);
   }
 };
 
+
 // GET /appointments/available-slots
 const getAvailableSlots = async (req, res, next) => {
   try {
-    const { salonId, staffId, serviceId, date } = req.query;
+    const { salonId, staffId, date } = req.query;
+    const serviceIds = resolveServiceIds(req.query);
 
-    const service = await Service.findByPk(serviceId);
-    if (!service) return res.status(404).json({ success: false, message: 'Hizmet bulunamadı' });
+    if (serviceIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'En az bir hizmet seçmelisiniz' });
+    }
+    if (serviceIds.length > MAX_SERVICES_PER_APPOINTMENT) {
+      return res.status(400).json({
+        success: false,
+        message: `Bir randevuda en fazla ${MAX_SERVICES_PER_APPOINTMENT} hizmet seçilebilir`,
+      });
+    }
+
+    const found = await Service.findAll({ where: { id: { [Op.in]: serviceIds } } });
+    if (found.length !== serviceIds.length) {
+      return res.status(404).json({ success: false, message: 'Hizmet bulunamadı' });
+    }
+    // Slot uzunluğu seçilen hizmetlerin toplam süresidir (tek randevuda sırayla)
+    const totalDurationMinutes = found.reduce((sum, service) => sum + service.durationMinutes, 0);
 
     const salon = await Salon.findByPk(salonId);
     if (!salon) return res.status(404).json({ success: false, message: 'Salon bulunamadı' });
@@ -163,21 +257,13 @@ const getAvailableSlots = async (req, res, next) => {
     const openMin = openH * 60 + openM;
     const closeMin = closeH * 60 + closeM;
 
-    // Personel havuzu: staffId verilirse yalnız o personel; verilmezse hizmeti sunan
-    // salon personelinin tamamı — slot, "herhangi biri müsaitse" açık sayılır (#8)
-    let staffPool;
-    if (staffId) {
-      staffPool = [staffId];
-    } else {
-      const serviceStaffIds = (await StaffService.findAll({ where: { serviceId } })).map((ss) => ss.staffId);
-      const staffRows = await Staff.findAll({
-        where: { id: serviceStaffIds, salonId, isActive: true },
-        attributes: ['id'],
-      });
-      staffPool = staffRows.map((row) => row.id);
-      // Hizmeti sunan personel yoksa dönülecek slot da yok
-      if (!staffPool.length) return successResponse(res, []);
-    }
+    // Personel havuzu: yalnız tüm hizmetleri sunan çalışanlar. staffId verilirse
+    // havuz o çalışana indirgenir; hizmetlerin tamamını sunmuyorsa slot dönmez.
+    const capableStaff = await staffServingAllServices(serviceIds, salon.id);
+    const staffPool = staffId
+      ? capableStaff.filter((member) => member.id === staffId).map((member) => member.id)
+      : capableStaff.map((member) => member.id);
+    if (!staffPool.length) return successResponse(res, []);
 
     // Mevcut randevular (yalnız ilgili personel)
     const existing = await Appointment.findAll({
@@ -188,11 +274,6 @@ const getAvailableSlots = async (req, res, next) => {
       },
       order: [['startTime', 'ASC']],
     });
-
-    const toMinutes = (time) => {
-      const [h, m] = String(time).split(':').map(Number);
-      return h * 60 + m;
-    };
 
     const busyByStaff = new Map(staffPool.map((id) => [id, []]));
     existing.forEach((apt) => {
@@ -207,11 +288,11 @@ const getAvailableSlots = async (req, res, next) => {
     const slots = [];
     const interval = 30;
 
-    for (let min = openMin; min + service.durationMinutes <= closeMin; min += interval) {
+    for (let min = openMin; min + totalDurationMinutes <= closeMin; min += interval) {
       const h = Math.floor(min / 60);
       const m = min % 60;
       const timeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-      const slotEnd = min + service.durationMinutes;
+      const slotEnd = min + totalDurationMinutes;
 
       const available = staffPool.some((id) => isStaffFree(id, min, slotEnd));
 
@@ -235,12 +316,12 @@ const getMyAppointments = async (req, res, next) => {
       include: [
         { model: Salon, as: 'salon', attributes: ['id', 'name', 'logoUrl', 'address', 'phone'] },
         { model: Staff, as: 'staff', attributes: ['id', 'fullName', 'avatarUrl'] },
-        { model: Service, as: 'service', attributes: ['id', 'name', 'price', 'durationMinutes'] },
+        appointmentItemsInclude,
       ],
       order: [['date', 'DESC'], ['startTime', 'DESC']],
     });
 
-    successResponse(res, appointments);
+    successResponse(res, appointments.map(serializeAppointment));
   } catch (error) {
     next(error);
   }
@@ -273,12 +354,12 @@ const getSalonAppointments = async (req, res, next) => {
       include: [
         { model: User, as: 'customer', attributes: ['id', 'fullName', 'phone', 'avatarUrl'] },
         { model: Staff, as: 'staff', attributes: ['id', 'fullName'] },
-        { model: Service, as: 'service', attributes: ['id', 'name', 'price', 'durationMinutes'] },
+        appointmentItemsInclude,
       ],
       order: [['date', 'ASC'], ['startTime', 'ASC']],
     });
 
-    successResponse(res, appointments);
+    successResponse(res, appointments.map(serializeAppointment));
   } catch (error) {
     next(error);
   }

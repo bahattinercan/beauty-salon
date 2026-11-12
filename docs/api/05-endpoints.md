@@ -199,14 +199,24 @@ Canlı `POST /appointments` (201):
   "data": {
     "id":"f25bd548-...","customerId":"04e2079e-...","salonId":"890cdc38-...",
     "staffId":"5a4ae24c-...","serviceId":"a30bc9c4-...",
-    "date":"2026-11-06","startTime":"10:00","endTime":"13:00","status":"PENDING",
+    "totalPrice":1350,"totalDurationMinutes":225,
+    "date":"2026-11-06","startTime":"10:00","endTime":"13:45","status":"PENDING",
     "note":"doc probe","cancellationReason":null,
     "salon":{"id":"890cdc38-...","name":"Elegance Beauty Studio","phone":"+902161234567"},
     "staff":{"id":"5a4ae24c-...","fullName":"Merve Demir"},
+    "services":[
+      {"id":"a30bc9c4-...","name":"Ombre / Balyaj","price":1200,"durationMinutes":180},
+      {"id":"f7c1...","name":"Saç Kesimi","price":150,"durationMinutes":45}
+    ],
     "service":{"id":"a30bc9c4-...","name":"Ombre / Balyaj","price":1200,"durationMinutes":180}
   },
   "timestamp":"..." }
 ```
+
+İstek gövdesi: `serviceIds: ["a30bc9c4-...","f7c1..."]` (1–5 hizmet) veya geriye dönük
+`serviceId`. Hizmetler sırayla yapılır: `endTime` toplam süreyle hesaplanır, çalışan seçilen
+hizmetlerin **tamamını** sunmalıdır. `services[]`, `totalPrice`, `totalDurationMinutes`
+yanıtın parçasıdır; `service` ilk hizmeti taşır (eski istemciler için).
 
 Canlı hata örnekleri:
 

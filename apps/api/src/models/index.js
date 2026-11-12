@@ -5,6 +5,7 @@ const ServiceCategory = require('./ServiceCategory');
 const Service = require('./Service');
 const StaffService = require('./StaffService');
 const Appointment = require('./Appointment');
+const AppointmentService = require('./AppointmentService');
 const Review = require('./Review');
 const Favorite = require('./Favorite');
 const Product = require('./Product');
@@ -46,6 +47,12 @@ Appointment.belongsTo(Staff, { foreignKey: 'staff_id', as: 'staff' });
 Service.hasMany(Appointment, { foreignKey: 'service_id', as: 'appointments' });
 Appointment.belongsTo(Service, { foreignKey: 'service_id', as: 'service' });
 
+// Appointment <-> Service (Many-to-Many, satır başına fiyat/süre snapshot'ı)
+Appointment.hasMany(AppointmentService, { foreignKey: 'appointment_id', as: 'items' });
+AppointmentService.belongsTo(Appointment, { foreignKey: 'appointment_id', as: 'appointment' });
+AppointmentService.belongsTo(Service, { foreignKey: 'service_id', as: 'service' });
+Service.hasMany(AppointmentService, { foreignKey: 'service_id', as: 'appointmentItems' });
+
 // Review ilişkileri
 User.hasMany(Review, { foreignKey: 'customer_id', as: 'reviews' });
 Review.belongsTo(User, { foreignKey: 'customer_id', as: 'customer' });
@@ -79,6 +86,7 @@ module.exports = {
   Service,
   StaffService,
   Appointment,
+  AppointmentService,
   Review,
   Favorite,
   Product,
