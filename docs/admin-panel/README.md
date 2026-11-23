@@ -12,7 +12,13 @@
 3. [Proje Yapısı](#proje-yapısı)
 4. [Routing](#routing)
 5. [Layout](#layout)
-6. [Admin Endpoint'ler](#admin-endpointler)
+6. [Tema (Dark Mode)](#tema-dark-mode)
+7. [Admin Endpoint'ler](#admin-endpointler)
+8. [Salon yönetimi](#salon-yönetimi-filtre-çubuğu-ap-007)
+9. [Kategori yönetimi](#kategori-yönetimi-tablo-filtre-çubuğu-ve-medya-ap-009)
+10. [Yorum yönetimi](#yorum-yönetimi-filtre-çubuğu-chipler-ve-kart-işlemleri-ap-010)
+11. [Test kapısı](#test-kapısı)
+12. [Dil sistemi (i18n)](#dil-sistemi-i18n)
 
 ---
 

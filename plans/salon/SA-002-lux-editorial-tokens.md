@@ -171,5 +171,5 @@ Dosyalar: `apps/salon_app/lib/app/theme/app_colors.dart`,
 `apps/salon_app/lib/app/theme/app_theme.dart`,
 `apps/salon_app/test/app/theme/app_colors_test.dart`,
 `docs/salon-app/08-design-system.md` (§8.1 + §8.3 radius satırı), bu plan.
-`plans/saloon/INDEX.md` bu görevin sahiplik listesinde değil — SA-002 satırını ekleme işi açık.
+`plans/salon/INDEX.md` bu görevin sahiplik listesinde değil — SA-002 satırını ekleme işi açık.
 Görsel kare alınmadı (doğrulanmadı: ekran görüntüsü akışı bu görevin kapılarında yok).

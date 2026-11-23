@@ -5,7 +5,7 @@
 ## Yapı
 
 `apps/api` (Node · Express · Sequelize · mocha+chai) · `apps/admin_panel` (Next.js) · `apps/customer_app` · `apps/salon_app` · `scripts/`
-Kök `package.json` yok; her uygulama kendi bağımlılığını taşır. Uygulama kuralları: `apps/api`, `apps/customer_app`, `apps/salon_app` için `CLAUDE.md`; `apps/admin_panel` için `docs/ADMIN-PANEL.md`.
+Kök `package.json` yok; her uygulama kendi bağımlılığını taşır. Uygulama kuralları: `apps/api`, `apps/customer_app`, `apps/salon_app` için `CLAUDE.md`; `apps/admin_panel` için `docs/admin-panel/README.md`.
 
 ## Doğrulama (agent kapısı)
 

@@ -209,7 +209,7 @@ Mobil: `İşlem` kolonu `mobile: false` kalır; kart modunda `SalonCard`'a aynı
 - **Doğrulama:** `cd apps/admin_panel && npm run typecheck && npm run lint && npm test`
 
 ### Faz W4 — Görsel doğrulama + doküman
-- **Dosyalar:** `screenshots/_harness/plan-admin-salons-filters.js` (yeni, headless chromium), `docs/ADMIN-PANEL.md` (filtre/sayfalama bölümü), `README.md` (admin panel satırı: 156 → yeni test sayısı), `plans/admin/INDEX.md` (bu plan satırı)
+- **Dosyalar:** `screenshots/_harness/plan-admin-salons-filters.js` (yeni, headless chromium), `docs/admin-panel/README.md` (filtre/sayfalama bölümü), `README.md` (admin panel satırı: 156 → yeni test sayısı), `plans/admin/INDEX.md` (bu plan satırı)
 - **Kabul:** harness çıktısı: 1440px'te filtre kontrollerinin `offsetTop` kümesi tek eleman; 390px'te `scrollWidth <= clientWidth`; ekran görüntüsü `screenshots/admin-salons-filters-{1440,390}.png`
 - **Doğrulama:** `node screenshots/_harness/plan-admin-salons-filters.js && cd apps/admin_panel && npm run build`
 

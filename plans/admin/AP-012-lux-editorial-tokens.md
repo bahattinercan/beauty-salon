@@ -15,7 +15,7 @@ Değişen iki dosya:
 | Dosya | Değişiklik |
 |---|---|
 | `apps/admin_panel/src/app/globals.css` | `:root` **27/28** token, `.dark` **28/28** token hex güncellendi; `@theme` / `@theme inline` / `--ring` **dokunulmadı** |
-| `docs/ADMIN-PANEL.md` | “Tasarım tokenları” hex tablosu yeni palete göre yenilendi + şampanya kuralı notu |
+| `docs/admin-panel/README.md` | “Tasarım tokenları” hex tablosu yeni palete göre yenilendi + şampanya kuralı notu |
 
 ---
 
@@ -177,11 +177,11 @@ Okuma notu: `light` bloğundaki `accent-lime on surface (lime METİN)` satırı 
 
 ```
  apps/admin_panel/src/app/globals.css | 64 ++++++++++++++++++++++----------------
- docs/ADMIN-PANEL.md                  |  22 ++++++++++++++
+ docs/admin-panel/README.md                  |  22 ++++++++++++++
  plans/admin/AP-012-lux-editorial-tokens.md | yeni dosya
 ```
 
-`docs/ADMIN-PANEL.md` sayıları bu görevin satırlarıdır; dosyada ayrıca AP-010’dan kalan commit edilmemiş değişiklikler var (bu görev onlara dokunmadı).
+`docs/admin-panel/README.md` sayıları bu görevin satırlarıdır; dosyada ayrıca AP-010’dan kalan commit edilmemiş değişiklikler var (bu görev onlara dokunmadı).
 
 ## 9. Geri dönüş
 

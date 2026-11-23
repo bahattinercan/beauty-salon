@@ -267,4 +267,4 @@ Plan yazımında bu oturumda yeniden ölçüm yalnız `wc -l` / `grep` sayaçlar
 ## 12. Diğer planlarla ilişki
 
 - AP-007/AP-008/AP-009/AP-010'un filtre, chip ve İşlemler metinleri bu planın `salons.*`, `appointments.*`, `categories.*`, `reviews.*`, `ui.*` namespace'lerinde durur; `*Query.ts` modülleri `labelKey` üretir, çeviriyi sayfa basar.
-- `docs/ADMIN-PANEL.md` içindeki **Dil sistemi (i18n)** bölümü bu planın özetidir; ayrıntı gerektiğinde bu dosyaya bağlantı verilir.
+- `docs/admin-panel/README.md` içindeki **Dil sistemi (i18n)** bölümü bu planın özetidir; ayrıntı gerektiğinde bu dosyaya bağlantı verilir.

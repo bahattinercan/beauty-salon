@@ -66,10 +66,10 @@ Diğer 7 hex üç kaynakta birebir aynı.
 | M | `apps/salon_app/test/app/theme/app_colors_test.dart` |
 | M | `docs/salon-app/08-design-system.md` |
 | M | `apps/admin_panel/src/app/globals.css` |
-| M | `docs/ADMIN-PANEL.md` |
+| M | `docs/admin-panel/README.md` |
 | ?? | `plans/customer/CA-021-lux-editorial-palette.md` |
 | ?? | `plans/customer/CA-022-lux-editorial-typography.md` |
-| ?? | `plans/saloon/SA-002-lux-editorial-tokens.md` |
+| ?? | `plans/salon/SA-002-lux-editorial-tokens.md` |
 | ?? | `plans/admin/AP-012-lux-editorial-tokens.md` |
 
 Beklenen kümede **olmayan ama LX-001 işi olan** tek dosya: `M scripts/wcag_tokens.js`
@@ -124,8 +124,8 @@ intl 0.20.2→0.20.3, matcher 0.12.19→0.12.20 vb.), `M plans/admin/INDEX.md`,
    - **appointments**: `appointments_screen.dart:145` 16 · `appointment_card.dart:41` 16,
      `:60` 12, `:159` 8 (task metnindeki "16/14/12" ≈ 16/12/8)
    - **register**: `register_screen.dart` kendi radiusunu yazmıyor, `gradient_button.dart` üzerinden 12.
-2. **`plans/saloon/INDEX.md`:** SA-002 satırı **yok** (dosyada yalnız SA-001 satırı var); SA-002
-   plan dosyası (`plans/saloon/SA-002-lux-editorial-tokens.md`) mevcut ama indekse işlenmemiş.
+2. **`plans/salon/INDEX.md`:** SA-002 satırı **yok** (dosyada yalnız SA-001 satırı var); SA-002
+   plan dosyası (`plans/salon/SA-002-lux-editorial-tokens.md`) mevcut ama indekse işlenmemiş.
 3. **`docs/salon-app/08-design-system.md` tutarsızlığı:** §8.1 radius ölçeği satırı güncel
    ("kart 2 · buton 4 · input 2 · sheet 8") ama aynı bölümün bileşen tablosu hâlâ eski değerleri
    yazıyor: `Card … 16px radius` (satır 96), `ElevatedButton … 14px` (97), `Input … 12px` (99),
@@ -146,5 +146,5 @@ admin_panel typecheck+lint+test 283/33, wcag admin `EXIT_ADMIN=0`, wcag mobile `
 palet sözleşmesinin 8 renginden **7'si üç kaynakta birebir aynı**, tek sapma admin_panel'de
 tanımsız olan `divider` (`#E3D9C7`) ve bu bir kapı hatası değil, karar bekleyen bir eksik.
 LX-001'in "renk + tipografi" ayağı üç uygulamada da tamam ve doğrulandı; kalan işler widget
-seviyesinde radius temizliği, `plans/saloon/INDEX.md` SA-002 satırı, `docs/salon-app` radius
+seviyesinde radius temizliği, `plans/salon/INDEX.md` SA-002 satırı, `docs/salon-app` radius
 tablo satırları ve çevrimdışı font stratejisidir.

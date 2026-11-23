@@ -334,7 +334,7 @@ Sıra **sabittir**; en solda `Detay`, sonra duruma göre aksiyonlar:
 - **Doğrulama:** `cd apps/admin_panel && npm run typecheck && npm run lint && npm test`
 
 ### Faz W4 — Kapı (W1+W3 yeşil olduktan sonra)
-- **Dosyalar (sahiplik):** `screenshots/_harness/plan-admin-appointments-filters.js` (yeni, headless chromium), `docs/ADMIN-PANEL.md` (randevu filtre bölümü), `plans/admin/INDEX.md` (AP-008 satırı)
+- **Dosyalar (sahiplik):** `screenshots/_harness/plan-admin-appointments-filters.js` (yeni, headless chromium), `docs/admin-panel/README.md` (randevu filtre bölümü), `plans/admin/INDEX.md` (AP-008 satırı)
 - **Kabul:** harness ölçümü: 1280/1440px'te filtre kontrollerinin `offsetTop` kümesi **tek eleman**, çubuk yüksekliği ≤56px, `scrollWidth <= clientWidth`; 390px'te taşma 0; ekran görüntüleri `screenshots/admin-appointments-filters-{1440,1280,390}.png`.
 - **Doğrulama (uygulanan):** `cd apps/admin_panel && npm run build` → izole `next start -p 3010` + chromium (`--remote-debugging-port=9455`) → `ADMIN_BASE=http://127.0.0.1:3010 API_BASE=http://127.0.0.1:3000 CDP_PORT=9455 node screenshots/_harness/drive.js screenshots/_harness/plan-admin-appointments-filters.js`; ayrıca `~/.pi/agent/bin/verify.sh`.
 

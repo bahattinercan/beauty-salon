@@ -1,4 +1,4 @@
-# plans/saloon — İndeks
+# plans/salon — İndeks
 
 | Dosya | Konu | Durum |
 |---|---|---|

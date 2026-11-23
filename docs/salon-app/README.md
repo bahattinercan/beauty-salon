@@ -40,9 +40,9 @@ Salon sahiplerinin kendi salonunu yönettiği mobil/web uygulama: randevu takibi
 
 ## 🔗 İlgili Dokümanlar (Repo Genelinde)
 
-- `docs/SALON-APP.md` — kısa üst seviye özet (bu dizindeki detaylı dokümanların ana kaynağı)
-- `docs/ARCHITECTURE.md` — 4 uygulamanın ortak mimarisi
-- `docs/BACKEND-API.md` — API endpoint referansı
-- `docs/customer-app/` — müşteri uygulaması dokümantasyonu
-- `docs/admin-panel/` — Next.js admin paneli
-- `apps/salon_app/CLAUDE.md` — agent'lar için proje içi kısa kurallar
+- [`quick-reference.md`](quick-reference.md) — kısa üst seviye özet
+- [Ortak mimari](../ARCHITECTURE.md) — dört uygulamanın sistem içindeki yeri
+- [API özeti](../BACKEND-API.md) · [modüler API rehberi](../api/README.md)
+- [Müşteri uygulaması](../customer-app/README.md)
+- [Admin paneli](../admin-panel/README.md)
+- [`apps/salon_app/CLAUDE.md`](../../apps/salon_app/CLAUDE.md) — uygulama geliştirme kuralları

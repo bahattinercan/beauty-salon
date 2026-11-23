@@ -6,7 +6,7 @@ Kaynak: `lib/app/theme/app_colors.dart`, `app_theme.dart`, `app_theme_colors.dar
 
 Değerlerin tek kaynağı `AppColors.light` / `AppColors.dark`. LX-001 ("Luxury Editorial")
 operasyonel varyantı 2026-10-29'da uygulandı — gerekçeler ve eski→yeni dökümü:
-`plans/saloon/SA-002-lux-editorial-tokens.md`. Kontrast kapıları:
+`plans/salon/SA-002-lux-editorial-tokens.md`. Kontrast kapıları:
 `test/app/theme/app_colors_test.dart` (değerler de testte birebir kilitli).
 
 | Token | Hex (light) | Hex (dark) | Kullanım |

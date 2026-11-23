@@ -136,7 +136,7 @@ Gerekçe: `GET /categories` sözleşmesi **`apps/customer_app` tarafından da ku
 | `apps/api` | `src/routes/upload.routes.js` | `POST /upload/video` (authenticate) |
 | `apps/api` | `src/database/migrations/20240101000013-add-media-to-service-categories.js` | **yeni** migration (idempotent) |
 | `apps/api` | `tests/category.test.js`, `tests/upload.test.js` | 9 yeni test |
-| dokümantasyon | `docs/ADMIN-PANEL.md`, `plans/admin/INDEX.md`, bu dosya | AP-009 kaydı |
+| dokümantasyon | `docs/admin-panel/README.md`, `plans/admin/INDEX.md`, bu dosya | AP-009 kaydı |
 
 ---
 

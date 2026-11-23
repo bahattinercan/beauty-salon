@@ -132,7 +132,7 @@ tek bir artı/eksi satır yok (değer dışında değişiklik yok). `analysis_op
 
 - Commit atılmadı; değişiklikler çalışma ağacında. Repoda başka ajanların kirliliği var
   (`apps/salon_app/lib/app/theme/app_colors.dart` LX-001 renk işi bu diff'e karışmış durumda).
-- `plans/saloon/INDEX.md` (bu görevin sahiplik alanında değil, başka ajan güncelledi) SA-003 satırını
+- `plans/salon/INDEX.md` (bu görevin sahiplik alanında değil, başka ajan güncelledi) SA-003 satırını
   durum **PLAN** ile eklemiş; satırın tarifi uygulanan kapsamla farklı: "alt gezinme hapı 999
   istisnası" salon_app kodunda **yok** — `grep -rn "999" lib` ve `grep -rn StadiumBorder lib` 0 sonuç,
   `lib/shared/widgets/salon_main_scaffold.dart` içinde hiçbir radius kullanımı yok (varsayılan

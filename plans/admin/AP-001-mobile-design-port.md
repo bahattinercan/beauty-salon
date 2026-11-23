@@ -217,7 +217,7 @@ kapatıyor: `on-nav-pill` ray üstünde 18.27:1.)*
 > geçildiğinde ray koyu kalıyordu ("dark modda kalmış" görünüyordu). Gezinme yüzeyleri artık
 > tema-bağımlı `nav-surface` / `on-nav-surface` tokenlarını kullanıyor (`SideRail`,
 > `BottomPillNav`, `MobileDrawer`); `nav-pill` yalnızca medya üstü koyu çipte (`chip-dark`) kaldı.
-> Güncel sözleşme: `docs/ADMIN-PANEL.md` token tablosu.
+> Güncel sözleşme: `docs/admin-panel/README.md` token tablosu.
 
 **Karar 3 — mobil hedefi:** Paneli gerçekten telefonda kullanacak mısın?
 - **Evet** → WP2 tam drawer + alt pill, WP5/6'da kart modu `<768px` varsayılan (plan bunu varsayar).
@@ -540,7 +540,7 @@ Font kararı da bende: **Inter gövde + Nunito başlık** `next/font` ile yükle
 ### Bilinen sınırlar / sonraki borç
 
 - **Fotoğraf yok:** seed'de `coverImageUrl/logoUrl = null`; kart modu deterministik placeholder ile dolu görünüyor, ama gerçek görsel akışı panelde **yükleme arayüzü** gerektirir (ayrı iş).
-- ~~`salon_app` hâlâ token'siz~~ **kapatıldı** → aynı token sözleşmesi salon_app'e taşındı: [`plans/saloon/SA-001-token-contract-port.md`](../saloon/SA-001-token-contract-port.md) (2026-10-21).
+- ~~`salon_app` hâlâ token'siz~~ **kapatıldı** → aynı token sözleşmesi salon_app'e taşındı: [`plans/salon/SA-001-token-contract-port.md`](../salon/SA-001-token-contract-port.md) (2026-10-21).
 - Tablo kolon sıralaması (sort) yok; `DataTable` kolon model buna hazır ama uygulanmadı.
 - `appointmentsByStatus[].color` API'den geliyor ve **bilinçli olarak yok sayılıyor** (tema kazanır).
 - `Dialog` odak tuzağı minimum uygulama; odak iadesi (kapanınca tetikleyen öğeye dönme) yok.

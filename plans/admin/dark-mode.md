@@ -593,7 +593,7 @@ export function useChartTheme() {
 | 14 | `src/app/reviews/page.tsx` | Migrasyon (yıldız renkleri) | düzenle (31) |
 | 15 | `src/app/login/page.tsx` | Migrasyon | düzenle (14) |
 | 16 | `scripts/codemod-theme.mjs` | Tek seferlik codemod (sonra silinir) | **yeni (geçici)** |
-| 17 | `docs/ADMIN-PANEL.md` | Dark mode bölümü ekle | düzenle |
+| 17 | `docs/admin-panel/README.md` | Dark mode bölümü ekle | düzenle |
 
 Dokunulmayan: `src/lib/api.ts`, `next.config.ts`, `postcss.config.mjs`, `package.json` (yeni bağımlılık **yok**).
 

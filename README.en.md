@@ -179,9 +179,10 @@ are versioned.
 
 ## Documentation
 
+- [Documentation index](docs/README.md) · [Plans](plans/README.md)
 - [Architecture and technology stack](docs/ARCHITECTURE.md)
 - [API contract](docs/BACKEND-API.md) · [endpoint list](docs/api/05-endpoints.md) · [quick start](docs/api/12-quickstart.md)
-- [Admin panel](docs/ADMIN-PANEL.md) · [customer app](docs/CUSTOMER-APP.md) · [salon app](docs/SALON-APP.md)
+- [Admin panel](docs/admin-panel/README.md) · [customer app](docs/customer-app/README.md) · [salon app](docs/salon-app/quick-reference.md)
 - [Missing features and known gaps](docs/MISSING_FEATURES.md)
 
 ---

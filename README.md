@@ -176,9 +176,10 @@ betikleri (`*.js`) sürümlenir.
 
 ## Dokümantasyon
 
+- [Dokümantasyon haritası](docs/README.md) · [Planlar](plans/README.md)
 - [Mimari ve teknoloji yığını](docs/ARCHITECTURE.md)
 - [API sözleşmesi](docs/BACKEND-API.md) · [uç nokta listesi](docs/api/05-endpoints.md) · [hızlı başlangıç](docs/api/12-quickstart.md)
-- [Admin panel](docs/ADMIN-PANEL.md) · [müşteri uygulaması](docs/CUSTOMER-APP.md) · [salon uygulaması](docs/SALON-APP.md)
+- [Admin panel](docs/admin-panel/README.md) · [müşteri uygulaması](docs/customer-app/README.md) · [salon uygulaması](docs/salon-app/quick-reference.md)
 - [Eksik özellikler ve bilinen boşluklar](docs/MISSING_FEATURES.md)
 
 ---
