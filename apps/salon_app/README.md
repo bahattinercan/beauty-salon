@@ -1,16 +1,30 @@
-# salon_app
+# Salon App
 
-A new Flutter project.
+Flutter app for salon owners and staff to manage daily operations, appointments, services, team
+members, customer reviews, and salon details.
 
-## Getting Started
+![Salon owner dashboard with appointment and revenue summaries](../../docs/media/salon-app-dashboard.png)
 
-This project is a starting point for a Flutter application.
+## Main features
 
-A few resources to get you started if this is your first Flutter project:
+- Review dashboard metrics and upcoming appointments.
+- Confirm, complete, or cancel appointments.
+- Manage staff, services, working hours, salon profile, and review replies.
+- Use light or dark appearance modes.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+## Tech stack
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Flutter · Riverpod · go_router · Dio · secure local storage.
+
+## Run locally
+
+```bash
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://localhost:3000/api/v1
+```
+
+For an Android emulator, use `http://10.0.2.2:3000/api/v1` as the API address. The API must be
+running; see the [API quick start](../../docs/api/12-quickstart.md).
+
+See the [salon app quick reference](../../docs/salon-app/quick-reference.md) for implementation
+details.

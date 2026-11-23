@@ -1,14 +1,14 @@
-<sub><a href="README.en.md">English</a> · <b>Türkçe</b></sub>
+<sub><b>English</b> · <a href="README.tr.md">Türkçe</a></sub>
 
 <div align="center">
 
 # Beauty Salon Platform
 
-**Güzellik salonları için çok kiracılı rezervasyon ve işletme platformu.**
-Müşteri salon keşfeder ve randevu alır; salon sahibi ekibini, hizmetlerini ve randevularını yönetir;
-platform yöneticisi tüm kiracıları denetler — hepsi tek bir backend üzerinden.
+**A multi-tenant booking and management platform for beauty salons.**
+Customers discover salons and book appointments; salon owners manage their team, services and
+appointments; the platform admin oversees every tenant — all through a single backend.
 
-4 uygulama · 802 test · rol bazlı yetkilendirme
+Four applications · multi-tenant isolation · role-based authorization
 
 [![Node.js](https://img.shields.io/badge/Node.js-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Express](https://img.shields.io/badge/Express%205-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com)
@@ -19,169 +19,176 @@ platform yöneticisi tüm kiracıları denetler — hepsi tek bir backend üzeri
 
 </div>
 
-<p align="center"><img src="docs/media/hero.webp" alt="Solda müşteri uygulaması, sağda platform yönetim paneli" width="880"></p>
+<p align="center"><img src="docs/media/hero.webp" alt="Customer app on the left, platform admin panel on the right" width="880"></p>
+
+## App previews
+
+| Customer app | Salon app | Admin panel |
+|---|---|---|
+| <img src="docs/media/customer-app-home.png" alt="Customer app salon discovery screen" width="220"> | <img src="docs/media/salon-app-dashboard.png" alt="Salon owner dashboard" width="220"> | <img src="docs/media/admin-panel-reviews.png" alt="Admin panel review management" width="440"> |
 
 ---
 
-## Ne çözüyor?
+## What it solves
 
-Bir salonun günlük işi tek bir yerden yürümesi gerekiyor: müşteri doğru çalışandan doğru hizmeti
-alabilmeli, salon kapasitesini görebilmeli, platform da kiracıları birbirine karıştırmadan
-denetleyebilmeli. Bu repo o zincirin tamamını içerir.
+A salon's day-to-day work has to run from one place: a customer must be able to get the right service
+from the right staff member, the salon must be able to see its capacity, and the platform must be able
+to oversee tenants without mixing them up. This repo contains that entire chain.
 
-| Rol | Yapabildiği |
+| Role | Capabilities |
 |---|---|
-| **Müşteri** | Salon keşfi, hizmet ve çalışan seçerek randevu, randevu geçmişi, yorum, favoriler |
-| **Salon sahibi** | Çalışan ve hizmet yönetimi, çalışan–hizmet eşleştirmesi, randevu onay/iptal, panel ve gelir istatistikleri, salon profili ve medya |
-| **Platform yöneticisi** | Kiracı (salon) ve kullanıcı yönetimi, kategoriler, yorum moderasyonu, platform ayarları |
+| **Customer** | Salon discovery, booking by picking a service and a staff member, appointment history, reviews, favorites |
+| **Salon owner** | Staff and service management, staff–service mapping, appointment confirm/cancel, dashboard and revenue statistics, salon profile and media |
+| **Platform admin** | Tenant (salon) and user management, categories, review moderation, platform settings |
 
-## Uygulamalar
+## Applications
 
-Bu bir monorepo; dört uygulama aynı API sözleşmesini paylaşır.
+This is a monorepo; four applications share the same API contract.
 
-| Uygulama | Teknoloji | Ne yapar |
+| Application | Tech | What it does |
 |---|---|---|
-| [`apps/api`](apps/api) | Node.js · Express 5 · Sequelize 6 · JWT | REST API, iş kuralları, yetkilendirme, dosya yükleme, bildirim |
-| [`apps/admin_panel`](apps/admin_panel) | Next.js 16 · TypeScript · Tailwind 4 · recharts | Platform yönetim paneli (salonlar, kullanıcılar, randevular, yorumlar, kategoriler, ayarlar) |
-| [`apps/customer_app`](apps/customer_app) | Flutter · Riverpod 3 · go_router · Dio | Müşteri mobil uygulaması |
-| [`apps/salon_app`](apps/salon_app) | Flutter · Riverpod 3 · go_router · Dio | Salon sahibi mobil uygulaması (randevu, ekip, hizmet, panel) |
+| [`apps/api`](apps/api) | Node.js · Express 5 · Sequelize 6 · JWT | REST API, business rules, authorization, file upload, notifications |
+| [`apps/admin_panel`](apps/admin_panel) | Next.js 16 · TypeScript · Tailwind 4 · recharts | Platform admin panel (salons, users, appointments, reviews, categories, settings) |
+| [`apps/customer_app`](apps/customer_app) | Flutter · Riverpod 3 · go_router · Dio | Customer mobile app |
+| [`apps/salon_app`](apps/salon_app) | Flutter · Riverpod 3 · go_router · Dio | Salon owner mobile app (appointments, team, services, dashboard) |
 
-## Mimari
+## Architecture
 
 ```
 Flutter customer_app ─┐
-Flutter salon_app ────┼──►  Express API  ──►  Sequelize  ──►  SQLite (varsayılan)
-Next.js admin_panel ──┘        │                              PostgreSQL (yapılandırılabilir)
-                               ├── JWT access (15 dk) + refresh (7 gün), bcrypt
-                               ├── express-validator ile gövde doğrulama
-                               ├── Multer ile görsel yükleme (JPEG/PNG/WebP/GIF, maks. 5 MB, diske)
+Flutter salon_app ────┼──►  Express API  ──►  Sequelize  ──►  SQLite (default)
+Next.js admin_panel ──┘        │                              PostgreSQL (configurable)
+                               ├── JWT access (15 min) + refresh (7 days), bcrypt
+                               ├── request body validation with express-validator
+                               ├── image upload with Multer (JPEG/PNG/WebP/GIF, max 5 MB, to disk)
                                ├── rate limit · Helmet · CORS allowlist
-                               └── Nodemailer (SMTP) · Twilio (SMS, kimlik yoksa konsola düşer)
+                               └── Nodemailer (SMTP) · Twilio (SMS, falls back to the console without credentials)
 ```
 
-**İzolasyon sınırı kiracıdır (salon).** Yetkilendirme rol bazlı; salon sahibi yalnızca kendi
-salonunun verisini görebilir, admin uçları müşteri ve salon rollerine kapalıdır. Bu kural test edilir
-(`tests/user.test.js` → *Session isolation*, *Role-based access*).
+**The isolation boundary is the tenant (salon).** Authorization is role-based; a salon owner can only
+see their own salon's data, and admin endpoints are closed to the customer and salon roles. This rule
+is tested (`tests/user.test.js` → *Session isolation*, *Role-based access*).
 
-Veri modeli 12 tablo: `User`, `Salon`, `Staff`, `StaffService`, `Service`, `ServiceCategory`,
+The data model has 12 tables: `User`, `Salon`, `Staff`, `StaffService`, `Service`, `ServiceCategory`,
 `Appointment`, `Review`, `Favorite`, `Notification`, `Product`, `Setting`.
-`StaffService` aynı zamanda çalışan–hizmet ilişkisini taşıyan bağlantı tablosudur.
+`StaffService` is also the join table that carries the staff–service relationship.
 
-## Hızlı başlangıç
+## Quick start
 
 ```bash
 # 1) API
 cd apps/api
 npm install
-cp .env.example .env          # JWT_SECRET / JWT_REFRESH_SECRET doldurun (min. 32 karakter)
-npm run seed                  # demo veri (idempotent)
+cp .env.example .env          # fill in JWT_SECRET / JWT_REFRESH_SECRET (min. 32 chars)
+npm run seed                  # demo data (idempotent)
 npm run dev                   # http://localhost:3000/api/v1
 
-# 2) Admin paneli
+# 2) Admin panel
 cd apps/admin_panel
 npm install
 cp .env.example .env.local    # NEXT_PUBLIC_API_URL=http://localhost:3000/api/v1
-npm run dev -- -p 3001         # API 3000'de olduğu için panel farklı portta
+npm run dev -- -p 3001         # API occupies 3000, so the panel runs on another port
 
-# 3) Flutter uygulamaları
-cd apps/customer_app          # veya apps/salon_app
+# 3) Flutter apps
+cd apps/customer_app          # or apps/salon_app
 flutter pub get
 flutter run --dart-define=API_BASE_URL=http://localhost:3000/api/v1
 ```
 
-Mobil uygulamalarda adres derleme zamanında override edilir: `API_BASE_URL`, `MEDIA_BASE_URL`,
-`WS_BASE_URL` (`lib/app/environment.dart`). Verilmezse yerel geliştirme varsayılanı kullanılır.
+In the mobile apps the address is overridden at build time: `API_BASE_URL`, `MEDIA_BASE_URL`,
+`WS_BASE_URL` (`lib/app/environment.dart`). If they are omitted, the local development default is used.
 
-`npm run seed` idempotenttir; birden fazla kez çalıştırılabilir. Veritabanını demo veriyle
-sıfırdan doldurmak için `npm run seed:reset`. Demo hesapların şifreleri üretimde zorunlu olarak
-ortam değişkeninden gelir (`SEED_ADMIN_PASSWORD`, `SEED_SALON_PASSWORD`, `SEED_CUSTOMER_PASSWORD`) —
-verilmezse seed **çalışmayı reddeder**, böylece canlı kurulumda herkesin bildiği bir yönetici
-şifresi oluşmaz.
+`npm run seed` is idempotent; it can be run more than once. To fill the database with demo data from
+scratch, use `npm run seed:reset`. In production the demo account passwords must come from environment
+variables (`SEED_ADMIN_PASSWORD`, `SEED_SALON_PASSWORD`, `SEED_CUSTOMER_PASSWORD`) — if they are
+missing, the seed **refuses to run**, so a live installation never ends up with an admin password
+everyone knows.
 
-### Geliştirme ortamı
+### Toolchain
 
-- `node` 22.23.4 ve `flutter` 3.47.7 sürümleri depo kökündeki `.tool-versions` dosyasında pinlidir.
-- Kapı komutu: `bash scripts/check_toolchain.sh` — sürümler pinlerle uyuşmazsa `exit 1` döner.
-- Not: flutter 3.47.7, `flutter analyze` / `flutter test` sırasında `analyzer.exclude` bloğunu kendisi
-  yazar. Bu blok artık `apps/customer_app` ve `apps/salon_app` içinde deterministik olarak commit'li
-  olduğu için test sonrası çalışma ağacı kirlenmez.
+- `node` 22.23.4 and `flutter` 3.47.7 are pinned in the repo-root `.tool-versions` file.
+- Gate command: `bash scripts/check_toolchain.sh` — it returns `exit 1` when the versions do not match
+  the pins.
+- Note: flutter 3.47.7 writes the `analyzer.exclude` block itself during `flutter analyze` /
+  `flutter test`. Because that block is now committed deterministically in `apps/customer_app` and
+  `apps/salon_app`, the working tree does not get dirty after a test run.
 
-## Test
+## Tests
 
-Sayılar bu repoda çalıştırılarak alındı (2026-10-27 koşum ölçümü), dokümandan kopyalanmadı:
+Run the test suite for an application from its directory:
 
-| Uygulama | Komut | Sonuç |
-|---|---|---|
-| API | `npm test` (Mocha) | **308 test geçiyor** |
-| customer_app | `flutter test` | **271 test geçiyor** |
-| salon_app | `flutter test` | **84 test geçiyor** |
-| admin_panel | `npm test` (node:test + vitest) | **232 test** (43 node + 189 bileşen) |
+| Application | Command |
+|---|---|
+| API | `npm test` (Mocha) |
+| customer_app | `flutter test` |
+| salon_app | `flutter test` |
+| admin_panel | `npm test` (node:test + vitest) |
 
-2026-10-27 ölçümü: toplam 895 test (API 308 · customer_app 271 · salon_app 84 · admin_panel 232).
-(customer_app/salon_app satırları 2026-10-26 koşumundan; API ve admin_panel 2026-10-27'de yeniden çalıştırıldı.)
+The tests cover session isolation, role-based access, appointment status transitions, media path
+resolution and body-validation edge cases. For example, there is a test for `DashboardNotifier` —
+*"makes a single request for appointments (no N+1 per day)"* — so the dashboard statistics do not fire
+one request per day.
 
-Testler; oturum izolasyonu, rol bazlı erişim, randevu durum geçişleri, medya yolu çözümlemesi ve
-gövde doğrulama kenar durumlarını kapsar. Örnek: `DashboardNotifier` için *"randevular için tek
-istek yapar (gün başına N+1 yok)"* testi vardır — panel istatistikleri gün sayısı kadar istek atmaz.
+## Security notes
 
-## Güvenlik notları
+- `.env`, `*.sqlite`, `uploads/` are **not tracked**; the repo only carries `.env.example` placeholders.
+- In production (`NODE_ENV=production`) seeding with the default demo passwords is refused.
+- JWT: short-lived access token + refresh token; passwords are stored with bcrypt.
+- Uploads: type and size validation (JPEG/PNG/WebP/GIF, 5 MB default); a bad upload returns 400 instead
+  of 500. Images are written to disk as-is; there is no resize/convert step.
+- The CORS origin list comes from an environment variable; the default allows local development only.
+- The admin panel login form opens **empty** in a production build; demo prefill is enabled only in
+  development (Next.js `NODE_ENV` gate, stripped as dead code in production).
 
-- `.env`, `*.sqlite`, `uploads/` **izlenmez**; repoda yalnızca `.env.example` yer tutucuları var.
-- Üretimde (`NODE_ENV=production`) varsayılan demo şifreleriyle seed reddedilir.
-- JWT: kısa ömürlü access token + refresh token; şifreler bcrypt ile saklanır.
-- Yükleme: tür ve boyut doğrulaması (JPEG/PNG/WebP/GIF, varsayılan 5 MB); hatalı yükleme 500 yerine
-  400 döner. Görseller olduğu gibi diske yazılıyor; yeniden boyutlandırma/dönüştürme adımı yok.
-- CORS origin listesi ortam değişkeninden gelir; varsayılanı yalnızca yerel geliştirmedir.
-- Yönetim panelinde giriş formu üretim derlemesinde **boş** açılır; demo ön doldurma yalnızca
-  geliştirmede etkindir (Next.js `NODE_ENV` kapısı, üretimde dead-code olarak elenir).
+## Known limitations
 
-## Bilinen sınırlar
+I am not hiding these; this is what the repo actually looks like today:
 
-Bunları saklamıyorum; reponun bugünkü gerçeği:
+- **Migrations exist, but the runtime does not run them.** `.sequelizerc` points at
+  `src/config/sequelize-config.js` (dialect **postgres**) and `src/database/migrations/` holds 12 migration
+  files; the `npm run migrate`, `migrate:status` and `migrate:undo` scripts are defined. Startup still does
+  not run migrations: the schema is kept in line by `sequelize.sync()` + `ensureColumns()`, and the SQLite
+  database has no `SequelizeMeta` table (`src/test-database.sqlite` checked) — the migrations have never
+  been applied and do not match the model definitions exactly. Reversible schema changes require moving the
+  runtime to migrations
+  (details: [docs/api/09-seed-and-migrations.md](docs/api/09-seed-and-migrations.md)).
+- **The Swagger packages are not wired up.** `swagger-jsdoc` and `swagger-ui-express` exist as
+  dependencies but are not mounted anywhere under `src/`. Today's API documentation is the Markdown
+  files under `docs/api/` — either wire up Swagger or drop the dependencies.
+- **Uploads are written to local disk.** Horizontal scaling or multi-instance deployment requires
+  moving them to shared object storage.
+- **The `sharp` dependency is unused.** Files are written to disk as-is by Multer; there is no resizing
+  or format conversion. `sharp` is listed in `package.json` but never required under `src/` — either add
+  image processing or drop the dependency.
+- **No payments or subscriptions.** Platform administration exists, billing does not.
+- **SMS/e-mail providers are external services.** Without credentials, SMS is logged to the console
+  (development).
 
-- **Migration'lar tanımlı ama runtime çalıştırmıyor.** `.sequelizerc` → `src/config/sequelize-config.js`
-  (dialect **postgres**) ve `src/database/migrations/` altında 12 migration dosyası duruyor; `npm run migrate`,
-  `migrate:status`, `migrate:undo` script'leri tanımlı. Buna karşın açılışta migration çalışmıyor: şema
-  `sequelize.sync()` + `ensureColumns()` ile hizalanıyor ve SQLite veritabanında `SequelizeMeta` tablosu
-  yok (`src/test-database.sqlite` kontrol edildi) — yani migration'lar hiç uygulanmamış, model tanımlarıyla
-  birebir uyuşmuyor. Geri alınabilir şema değişikliği için runtime'ın migration'lara geçirilmesi gerekiyor
-  (ayrıntı: [docs/api/09-seed-and-migrations.md](docs/api/09-seed-and-migrations.md)).
-- **Swagger paketleri bağlanmamış.** `swagger-jsdoc` ve `swagger-ui-express` bağımlılık olarak var
-  ama `src/` içinde hiçbir yere mount edilmemiş. Bugünkü API dokümantasyonu `docs/api/` altındaki
-  Markdown dosyaları — ya Swagger bağlanmalı ya bağımlılıklar kaldırılmalı.
-- **Yüklemeler yerel diske yazılıyor.** Yatay ölçekleme veya çok örnekli dağıtım için paylaşımlı
-  nesne depolamaya taşınmalı.
-- **`sharp` bağımlılığı kullanılmıyor.** Dosyalar Multer ile olduğu gibi diske yazılıyor; yeniden
-  boyutlandırma veya format dönüştürme yok. `sharp` `package.json`'da duruyor ama `src/` içinde
-  require edilmiyor — ya görsel işleme eklenmeli ya bağımlılık kaldırılmalı.
-- **Ödeme ve abonelik yok.** Platform yönetimi var, tahsilat yok.
-- **SMS/е-posta sağlayıcıları dış servis.** Kimlik bilgisi yoksa SMS konsola loglanır (geliştirme).
-
-## Dizin yapısı
+## Directory structure
 
 ```
 apps/
-  api/            # Express API · 12 model · 14 route · 14 test dosyası
-  admin_panel/    # Next.js 16 yönetim paneli
-  customer_app/   # Flutter müşteri uygulaması
-  salon_app/      # Flutter salon uygulaması
+  api/            # Express API · 12 models · 14 routes · 14 test files
+  admin_panel/    # Next.js 16 admin panel
+  customer_app/   # Flutter customer app
+  salon_app/      # Flutter salon app
 docs/             # ARCHITECTURE, BACKEND-API, ADMIN-PANEL, CUSTOMER-APP, SALON-APP
-plans/            # özellik planları ve karar kayıtları
-screenshots/      # CDP harness (*.js); üretilen kareler git-ignored
+plans/            # feature plans and decision records
+screenshots/      # CDP harness (*.js); generated frames are git-ignored
 ```
 
-`screenshots/` altında üretilen kareler — `CA-019` görsel yenileme doğrulama koşuları dahil —
-**git-dışı koşu artefaktıdır** (`.gitignore` PNG/JPG'yi dışlar); repoda yalnızca CDP harness
-betikleri (`*.js`) sürümlenir.
+The frames produced under `screenshots/` — including the `CA-019` visual-refresh verification runs —
+are **non-git run artifacts** (`.gitignore` excludes PNG/JPG); only the CDP harness scripts (`*.js`)
+are versioned.
 
-## Dokümantasyon
+## Documentation
 
-- [Dokümantasyon haritası](docs/README.md) · [Planlar](plans/README.md)
-- [Mimari ve teknoloji yığını](docs/ARCHITECTURE.md)
-- [API sözleşmesi](docs/BACKEND-API.md) · [uç nokta listesi](docs/api/05-endpoints.md) · [hızlı başlangıç](docs/api/12-quickstart.md)
-- [Admin panel](docs/admin-panel/README.md) · [müşteri uygulaması](docs/customer-app/README.md) · [salon uygulaması](docs/salon-app/quick-reference.md)
-- [Eksik özellikler ve bilinen boşluklar](docs/MISSING_FEATURES.md)
+- [Documentation index](docs/README.md) · [Plans](plans/README.md)
+- [Architecture and technology stack](docs/ARCHITECTURE.md)
+- [API contract](docs/BACKEND-API.md) · [endpoint list](docs/api/05-endpoints.md) · [quick start](docs/api/12-quickstart.md)
+- [Admin panel](docs/admin-panel/README.md) · [customer app](docs/customer-app/README.md) · [salon app](docs/salon-app/README.md)
+- [Missing features and known gaps](docs/MISSING_FEATURES.md)
 
 ---
 
-<sub>İngilizce sürüm: [README.en.md](README.en.md)</sub>
+<sub><a href="README.tr.md">Türkçe version</a></sub>

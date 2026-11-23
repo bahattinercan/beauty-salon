@@ -1,16 +1,29 @@
-# customer_app
+# Customer App
 
-A new Flutter project.
+Flutter app for customers to discover beauty salons, browse services, book appointments, save
+favorites, and review completed visits.
 
-## Getting Started
+![Customer app home screen showing salon discovery and service categories](../../docs/media/customer-app-home.png)
 
-This project is a starting point for a Flutter application.
+## Main features
 
-A few resources to get you started if this is your first Flutter project:
+- Discover salons and browse service categories.
+- Choose a salon, service, staff member, and available appointment time.
+- View upcoming and past appointments, manage favorites, and write reviews.
+- Switch between light and dark themes.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+## Tech stack
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Flutter · Riverpod · go_router · Dio · GetIt/injectable · secure local storage.
+
+## Run locally
+
+```bash
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://localhost:3000/api/v1
+```
+
+For an Android emulator, use `http://10.0.2.2:3000/api/v1` as the API address. The API must be
+running; see the [API quick start](../../docs/api/12-quickstart.md).
+
+More implementation details are in the [customer app guide](../../docs/customer-app/README.md).
