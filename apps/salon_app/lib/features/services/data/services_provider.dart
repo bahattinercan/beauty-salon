@@ -61,7 +61,12 @@ class ServicesNotifier extends AsyncNotifier<List<SalonService>> {
   Future<List<SalonService>> _fetch() async {
     final salon = await ref.watch(salonProvider.future);
     if (salon == null) return [];
-    final res = await ref.read(apiClientProvider).dio.get('/salons/${salon.id}/services');
+    // #15 — pasif hizmet yönetim ekranından kalkmasın: liste pasifleri de getirir.
+    // Bayrak API'de salon sahibi kimliği ister (dio interceptor token'ı ekliyor).
+    final res = await ref.read(apiClientProvider).dio.get(
+          '/salons/${salon.id}/services',
+          queryParameters: const {'includeInactive': true},
+        );
     final list = (res.data['data'] as List?) ?? [];
     return list.map((e) => SalonService.fromJson(e as Map<String, dynamic>)).toList();
   }

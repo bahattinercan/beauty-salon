@@ -53,7 +53,12 @@ class StaffNotifier extends AsyncNotifier<List<StaffMember>> {
   Future<List<StaffMember>> _fetch() async {
     final salon = await ref.watch(salonProvider.future);
     if (salon == null) return [];
-    final res = await ref.read(apiClientProvider).dio.get('/salons/${salon.id}/staff');
+    // #15 — pasif çalışan yönetim ekranından kalkmasın: liste pasifleri de getirir.
+    // Bayrak API'de salon sahibi kimliği ister (dio interceptor token'ı ekliyor).
+    final res = await ref.read(apiClientProvider).dio.get(
+          '/salons/${salon.id}/staff',
+          queryParameters: const {'includeInactive': true},
+        );
     final list = res.data['data'] as List? ?? [];
     return list.map((e) => StaffMember.fromJson(e as Map<String, dynamic>)).toList();
   }
