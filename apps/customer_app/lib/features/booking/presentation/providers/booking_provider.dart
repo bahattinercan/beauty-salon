@@ -5,6 +5,7 @@ import '../../../appointments/presentation/providers/appointments_provider.dart'
 import '../../../salon_detail/domain/entities/salon_detail.dart';
 import '../../../salon_detail/domain/usecases/get_salon_detail_usecase.dart';
 import '../../domain/entities/booking_slot.dart';
+import '../../domain/staff_capability.dart';
 import '../../domain/usecases/create_booking_usecase.dart';
 import '../../domain/usecases/get_available_slots_usecase.dart';
 
@@ -232,7 +233,7 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
 
     final result = await getIt<CreateBookingUseCase>()(
       salonId: salonId,
-      staffId: _resolveStaffId(s),
+      staffId: resolveStaffIdForRequest(salon: s.salon, staffIndex: s.staffIndex),
       serviceIds: services.map((service) => service.id).toList(),
       date: _dateToString(s.date),
       startTime: time,
@@ -272,14 +273,14 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
     );
   }
 
-  /// Seçilen hizmetlerin TAMAMINI sunan çalışanlar.
+  /// Seçilen hizmetlerin TAMAMINI sunan çalışanlar (personel seçici ile
+  /// aynı yetkinlik kuralı: `staffServesAllServices`).
   List<String> _candidateStaffIds(BookingState s) {
     final services = s.services;
     if (services.isEmpty) return const [];
 
-    final capable = s.salon.staff
-        .where((member) => services.every((service) => member.serviceNames.contains(service.name)))
-        .map((member) => member.id)
+    final capable = capableStaffIndexes(s.salon, services)
+        .map((index) => s.salon.staff[index].id)
         .toList();
 
     if (s.staffIndex != null && s.staffIndex != -1) {
@@ -287,14 +288,6 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
       return capable.contains(chosen) ? [chosen] : const [];
     }
     return capable;
-  }
-
-  String? _resolveStaffId(BookingState s) {
-    if (s.staffIndex != null && s.staffIndex != -1) {
-      return s.salon.staff[s.staffIndex!].id;
-    }
-    final capable = _candidateStaffIds(s);
-    return capable.isEmpty ? null : capable.first;
   }
 
   static String _dateToString(DateTime d) =>

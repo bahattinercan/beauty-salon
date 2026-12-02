@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../domain/staff_capability.dart';
 import '../providers/booking_provider.dart';
 
 class StaffOption extends StatelessWidget {
@@ -95,12 +96,9 @@ class StaffStep extends StatelessWidget {
     final colors = AppColors.of(context);
 
     // Seçilen hizmetlerin TAMAMINI sunmayan çalışan listelenmez: tek randevuda
-    // hizmetler aynı çalışanda sırayla yapılır.
-    final services = state.services;
-    final capableIndexes = [
-      for (var i = 0; i < state.salon.staff.length; i++)
-        if (services.every((service) => state.salon.staff[i].serviceNames.contains(service.name))) i,
-    ];
+    // hizmetler aynı çalışanda sırayla yapılır. Filtre randevu isteğiyle aynı
+    // kuraldan gelir (`capableStaffIndexes`), böylece ekran ile istek uyuşur (#39).
+    final capableIndexes = capableStaffIndexes(state.salon, state.services);
 
     return ListView(
       padding: const EdgeInsets.all(20),

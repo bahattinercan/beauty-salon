@@ -25,6 +25,10 @@ class SalonDetailStaff {
   final String? avatarUrl;
   final List<String> serviceNames;
 
+  /// Çalışanın sunabildiği hizmetlerin **kimlikleri**. Yetkinlik eşleşmesi
+  /// kimlikle yapılır; `serviceNames` yalnız gösterim içindir (#39).
+  final List<String> serviceIds;
+
   const SalonDetailStaff({
     required this.id,
     required this.fullName,
@@ -32,6 +36,7 @@ class SalonDetailStaff {
     this.bio,
     this.avatarUrl,
     this.serviceNames = const [],
+    this.serviceIds = const [],
   });
 
   String get initials => fullName.initials;

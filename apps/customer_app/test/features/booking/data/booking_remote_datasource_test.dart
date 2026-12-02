@@ -106,4 +106,39 @@ void main() {
       expect(result.fold((failure) => failure.message, (id) => id), 'abc');
     });
   });
+
+  group('createBooking — istek gövdesi (#39)', () {
+    Map<dynamic, dynamic> sentBody() => verify(
+          () => apiClient.post(
+            ApiConstants.appointments,
+            data: captureAny(named: 'data'),
+          ),
+        ).captured.single as Map<dynamic, dynamic>;
+
+    test('herhangi bir personel seçilince gövdede staffId olmaz', () async {
+      stubCreate({
+        'success': true,
+        'data': {'id': 'abc'},
+      });
+
+      await create();
+
+      expect(
+        sentBody().containsKey('staffId'),
+        isFalse,
+        reason: 'istemci çalışan sabitlemez; o saatte boş olanı sunucu seçer',
+      );
+    });
+
+    test('açıkça seçilen çalışanın id`si gönderilir', () async {
+      stubCreate({
+        'success': true,
+        'data': {'id': 'abc'},
+      });
+
+      await create(staffId: 'st2');
+
+      expect(sentBody()['staffId'], 'st2');
+    });
+  });
 }

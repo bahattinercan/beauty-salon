@@ -41,6 +41,7 @@ class SalonDetailStaffModel {
   final String? bio;
   final String? avatarUrl;
   final List<String> serviceNames;
+  final List<String> serviceIds;
 
   const SalonDetailStaffModel({
     required this.id,
@@ -49,21 +50,29 @@ class SalonDetailStaffModel {
     this.bio,
     this.avatarUrl,
     this.serviceNames = const [],
+    this.serviceIds = const [],
   });
 
   factory SalonDetailStaffModel.fromJson(Map<String, dynamic> json) {
-    final services = (json['services'] as List?)
-            ?.map((s) => (s as Map<String, dynamic>)['name']?.toString() ?? '')
-            .where((name) => name.isNotEmpty)
-            .toList() ??
-        [];
+    final services = (json['services'] as List?) ?? const [];
+    final serviceNames = services
+        .map((s) => (s as Map<String, dynamic>)['name']?.toString() ?? '')
+        .where((name) => name.isNotEmpty)
+        .toList();
+    // Yetkinlik eşleşmesi kimlikle yapılır: API her çalışan için `services`
+    // listesinde hizmetleri id'siyle döndürür (#39).
+    final serviceIds = services
+        .map((s) => (s as Map<String, dynamic>)['id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toList();
     return SalonDetailStaffModel(
       id: (json['id'] as String?) ?? '',
       fullName: (json['fullName'] as String?) ?? '',
       title: json['title'] as String?,
       bio: json['bio'] as String?,
       avatarUrl: json['avatarUrl'] as String?,
-      serviceNames: services,
+      serviceNames: serviceNames,
+      serviceIds: serviceIds,
     );
   }
 
@@ -74,6 +83,7 @@ class SalonDetailStaffModel {
         bio: bio,
         avatarUrl: avatarUrl,
         serviceNames: serviceNames,
+        serviceIds: serviceIds,
       );
 }
 
