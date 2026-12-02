@@ -29,10 +29,24 @@ const getById = async (req, res, next) => {
 };
 
 // GET /salons/:salonId/services
+// #15: ?includeInactive=true pasif hizmetleri de döndürür ve yalnız salon sahibine
+// açıktır (yazma uçlarındaki aynı sahiplik kontrolü). Bayraksız istek bugünkü gibi
+// yalnız aktifleri döner; gövde biçimi değişmez.
 const getBySalon = async (req, res, next) => {
   try {
+    const includeInactive = req.query.includeInactive === 'true';
+    if (includeInactive) {
+      const salon = await Salon.findByPk(req.params.salonId);
+      if (!req.user || !salon || salon.ownerId !== req.user.id) {
+        return res.status(403).json({ success: false, message: 'Bu salon üzerinde yetkiniz yok' });
+      }
+    }
+
+    const where = { salonId: req.params.salonId };
+    if (!includeInactive) where.isActive = true;
+
     const services = await Service.findAll({
-      where: { salonId: req.params.salonId, isActive: true },
+      where,
       include: [{ model: ServiceCategory, as: 'category' }],
       order: [[{ model: ServiceCategory, as: 'category' }, 'sortOrder', 'ASC'], ['name', 'ASC']],
     });

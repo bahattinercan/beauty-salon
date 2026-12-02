@@ -90,6 +90,61 @@ describe('Service & Staff API', () => {
       expect(res).to.have.property('status', 200);
       expect(res.body.data).to.be.an('array').that.is.empty;
     });
+
+    // #15 — pasif hizmet yönetim ekranından erişilebilir kalmalı
+    const createInactiveService = () => Service.create({
+      salonId: salon1.id,
+      categoryId: data.categories[0].id,
+      name: 'Pasif Hizmet',
+      price: 50,
+      durationMinutes: 15,
+      isActive: false,
+    });
+
+    it('bayraksız liste pasif hizmeti gizler, includeInactive=false aynı yanıtı verir (#15)', async () => {
+      const inactive = await createInactiveService();
+
+      const plain = await supertest(app).get(`/api/v1/salons/${salon1.id}/services`);
+      const explicitOff = await supertest(app)
+        .get(`/api/v1/salons/${salon1.id}/services?includeInactive=false`);
+
+      expect(plain.status).to.equal(200);
+      expect(plain.body.data.map(s => s.id)).to.not.include(inactive.id);
+      expect(Object.keys(explicitOff.body).sort()).to.deep.equal(Object.keys(plain.body).sort());
+      expect(explicitOff.body.data).to.deep.equal(plain.body.data);
+    });
+
+    it('sahip includeInactive=true ile pasif hizmeti görür (#15)', async () => {
+      const inactive = await createInactiveService();
+
+      const res = await supertest(app)
+        .get(`/api/v1/salons/${salon1.id}/services?includeInactive=true`)
+        .set('Authorization', `Bearer ${ownerToken}`);
+
+      expect(res.status).to.equal(200);
+      expect(res.body.success).to.equal(true);
+      const found = res.body.data.find(s => s.id === inactive.id);
+      expect(found).to.be.an('object');
+      expect(found.isActive).to.equal(false);
+      expect(found.category).to.be.an('object');
+    });
+
+    it('başka salonun sahibine includeInactive için 403 döner (#15)', async () => {
+      const owner2Token = createToken(data.users.owner2);
+      const res = await supertest(app)
+        .get(`/api/v1/salons/${salon1.id}/services?includeInactive=true`)
+        .set('Authorization', `Bearer ${owner2Token}`);
+
+      expect(res.status).to.equal(403);
+      expect(res.body.success).to.equal(false);
+    });
+
+    it('token olmadan includeInactive 401 döner (#15)', async () => {
+      const res = await supertest(app)
+        .get(`/api/v1/salons/${salon1.id}/services?includeInactive=true`);
+
+      expect(res.status).to.equal(401);
+    });
   });
 
   describe('POST /salons/:salonId/services', () => {

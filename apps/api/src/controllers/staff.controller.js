@@ -7,10 +7,24 @@ const { pickWritableFields } = require('../utils/writableFields');
 const STAFF_WRITE_FIELDS = ['fullName', 'title', 'bio', 'avatarUrl', 'isActive'];
 
 // GET /salons/:salonId/staff
+// #15: ?includeInactive=true pasif çalışanları da döndürür ve yalnız salon sahibine
+// açıktır (yazma uçlarındaki aynı sahiplik kontrolü). Bayraksız istek bugünkü gibi
+// yalnız aktifleri döner; gövde biçimi değişmez.
 const getBySalon = async (req, res, next) => {
   try {
+    const includeInactive = req.query.includeInactive === 'true';
+    if (includeInactive) {
+      const salon = await Salon.findByPk(req.params.salonId);
+      if (!req.user || !salon || salon.ownerId !== req.user.id) {
+        return res.status(403).json({ success: false, message: 'Bu salon üzerinde yetkiniz yok' });
+      }
+    }
+
+    const where = { salonId: req.params.salonId };
+    if (!includeInactive) where.isActive = true;
+
     const staff = await Staff.findAll({
-      where: { salonId: req.params.salonId, isActive: true },
+      where,
       include: [{
         model: Service, as: 'services',
         through: { attributes: [] },
