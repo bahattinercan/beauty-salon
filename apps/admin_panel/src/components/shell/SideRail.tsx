@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { NAV_ITEMS, isNavActive } from '@/lib/nav';
-import { clearSession, useStoredUser } from '@/lib/session';
+import { signOut, useStoredUser } from '@/lib/session';
 import { cx } from '@/lib/cx';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useI18n } from '@/providers/LocaleProvider';
@@ -30,9 +30,10 @@ export default function SideRail() {
   const user = useStoredUser();
   const { t } = useI18n();
 
+  // Çıkış tek yardımcıdan geçer: önce `POST /auth/logout` (refresh token iptali),
+  // sonra yerel temizlik + /login (#25).
   const logout = () => {
-    clearSession();
-    router.push('/login');
+    void signOut(router);
   };
 
   return (

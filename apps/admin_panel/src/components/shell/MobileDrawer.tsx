@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, X } from 'lucide-react';
 import { NAV_ITEMS, isNavActive } from '@/lib/nav';
-import { clearSession, useStoredUser } from '@/lib/session';
+import { signOut, useStoredUser } from '@/lib/session';
 import { cx } from '@/lib/cx';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useI18n } from '@/providers/LocaleProvider';
@@ -59,9 +59,9 @@ export default function MobileDrawer({ open, onClose }: { open: boolean; onClose
 
   if (!open) return null;
 
+  // Raydaki ile aynı yardımcı: `POST /auth/logout` → yerel temizlik → /login (#25).
   const logout = () => {
-    clearSession();
-    router.push('/login');
+    void signOut(router);
   };
 
   return (

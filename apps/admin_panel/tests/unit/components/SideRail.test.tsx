@@ -7,8 +7,12 @@
  * yapar. `next/navigation` mock'lanır; `src/**` değişmez.
  */
 import { describe, expect, test, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+const { apiFetchMock } = vi.hoisted(() => ({ apiFetchMock: vi.fn() }));
+// Çıkış artık `POST /auth/logout` atıyor (#25): ağ yok kuralı için mock'lanır.
+vi.mock('@/lib/api', () => ({ apiFetch: apiFetchMock, uploadFile: vi.fn() }));
 
 const navState = vi.hoisted(() => ({ pathname: '/salons' }));
 const routerPush = vi.hoisted(() => vi.fn());
@@ -90,19 +94,28 @@ describe('SideRail — oturum', () => {
     expect(screen.getByText('AY')).toBeTruthy();
   });
 
-  test('çıkış: oturum anahtarlarını siler ve /login\'e yönlendirir', async () => {
+  test('çıkış: önce /auth/logout isteği, sonra oturum anahtarlarını siler ve /login\'e yönlendirir', async () => {
     navState.pathname = '/';
     localStorage.setItem('access_token', 'a');
     localStorage.setItem('refresh_token', 'r');
     localStorage.setItem('user', JSON.stringify({ fullName: 'Test', email: 't@x.dev' }));
     const user = userEvent.setup();
+    let tokenAtCall: string | null = null;
+    apiFetchMock.mockReset();
+    apiFetchMock.mockImplementationOnce(async () => {
+      // Sıra kanıtı: istek atılırken oturum hâlâ yerinde olmalı.
+      tokenAtCall = localStorage.getItem('access_token');
+      return { success: true };
+    });
     renderRail();
 
     await user.click(screen.getByRole('button', { name: 'Çıkış yap' }));
 
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/login'));
+    expect(apiFetchMock).toHaveBeenCalledWith('/auth/logout', { method: 'POST' });
+    expect(tokenAtCall).toBe('a');
     expect(localStorage.getItem('access_token')).toBeNull();
     expect(localStorage.getItem('refresh_token')).toBeNull();
     expect(localStorage.getItem('user')).toBeNull();
-    expect(routerPush).toHaveBeenCalledWith('/login');
   });
 });

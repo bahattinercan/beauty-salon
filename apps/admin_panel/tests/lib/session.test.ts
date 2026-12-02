@@ -14,7 +14,7 @@
  * `localStorage`/`window` global'leri `tests/helpers/dom.mjs` ile kurulur ve
  * her testten sonra sökülür.
  */
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { installDom, withStoredUser } from '../helpers/dom.mjs';
@@ -84,6 +84,67 @@ test('clearSession: access_token, refresh_token ve user anahtarlarını siler', 
     // Kapsam dışı anahtara dokunulmaz.
     assert.equal(dom.store.get('diger'), 'dokunulmamali');
   } finally {
+    dom.restore();
+  }
+});
+
+/* ---------------- #25: çıkış sunucudaki refresh token'ı iptal eder ---------------- */
+
+/**
+ * `signOut` sırası: `POST /auth/logout` isteği YEREL TEMİZLİKTEN ÖNCE gitmeli.
+ * Aksi hâlde istek access token'sız çıkar, API 401 döner ve refresh token
+ * sunucuda geçerli kalır (kopyalanmış token çıkıştan sonra da çalışır).
+ */
+test('signOut: /auth/logout isteğini yerel temizlikten ÖNCE gönderir', async () => {
+  const { signOut } = await sessionModule;
+  const dom = installDom({ storage: { access_token: 'tok-123', refresh_token: 'ref-1' } });
+  const seen: Array<{ url: string; method?: string; authorization?: string; tokenAtCall: string | null }> = [];
+  const fetchSpy = mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    const headers = (init.headers ?? {}) as Record<string, string>;
+    seen.push({
+      url: String(url),
+      method: init.method,
+      authorization: headers.Authorization,
+      tokenAtCall: localStorage.getItem('access_token'),
+    });
+    return { ok: true, status: 200, json: async () => ({ success: true }) };
+  });
+  const pushed: string[] = [];
+
+  try {
+    await signOut({ push: (href: string) => pushed.push(href) });
+
+    assert.equal(seen.length, 1, 'tek çıkış isteği');
+    assert.equal(seen[0].url.endsWith('/api/v1/auth/logout'), true);
+    assert.equal(seen[0].method, 'POST');
+    assert.equal(seen[0].authorization, 'Bearer tok-123', 'access token ile gider');
+    assert.equal(seen[0].tokenAtCall, 'tok-123', 'istek anında oturum hâlâ duruyor (sıra doğru)');
+    assert.equal(dom.store.has('access_token'), false);
+    assert.equal(dom.store.has('refresh_token'), false);
+    assert.deepEqual(pushed, ['/login']);
+  } finally {
+    fetchSpy.mock.restore();
+    dom.restore();
+  }
+});
+
+test('signOut: ağ hatası çıkışı engellemez, yerel oturum yine kapatılır', async () => {
+  const { signOut } = await sessionModule;
+  const dom = installDom({ storage: { access_token: 'tok-123', refresh_token: 'ref-1', user: '{}' } });
+  const fetchSpy = mock.method(globalThis, 'fetch', async () => {
+    throw new TypeError('Failed to fetch');
+  });
+  const pushed: string[] = [];
+
+  try {
+    await signOut({ push: (href: string) => pushed.push(href) });
+
+    assert.equal(dom.store.has('access_token'), false);
+    assert.equal(dom.store.has('refresh_token'), false);
+    assert.equal(dom.store.has('user'), false);
+    assert.deepEqual(pushed, ['/login']);
+  } finally {
+    fetchSpy.mock.restore();
     dom.restore();
   }
 });

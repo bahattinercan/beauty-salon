@@ -8,8 +8,12 @@
  * geçemez; bu yüzden kapanma yolları tek tek sabitlenir.
  */
 import { describe, expect, test, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+const { apiFetchMock } = vi.hoisted(() => ({ apiFetchMock: vi.fn() }));
+// Çıkış artık `POST /auth/logout` atıyor (#25): ağ yok kuralı için mock'lanır.
+vi.mock('@/lib/api', () => ({ apiFetch: apiFetchMock, uploadFile: vi.fn() }));
 
 const navState = vi.hoisted(() => ({ pathname: '/salons' }));
 const routerPush = vi.hoisted(() => vi.fn());
@@ -119,17 +123,25 @@ describe('MobileDrawer — açıkken', () => {
     expect(screen.getByText('admin@salon.dev')).toBeTruthy();
   });
 
-  test('çıkış düğmesi oturumu temizler ve /login\'e yönlendirir', async () => {
+  test('çıkış düğmesi önce /auth/logout atar, sonra oturumu temizler ve /login\'e yönlendirir', async () => {
     navState.pathname = '/salons';
     localStorage.setItem('access_token', 'a');
     localStorage.setItem('user', JSON.stringify({ email: 'a@b.dev' }));
     const user = userEvent.setup();
+    let tokenAtCall: string | null = null;
+    apiFetchMock.mockReset();
+    apiFetchMock.mockImplementationOnce(async () => {
+      tokenAtCall = localStorage.getItem('access_token');
+      return { success: true };
+    });
     renderDrawer();
 
     await user.click(screen.getByRole('button', { name: 'Çıkış yap' }));
 
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/login'));
+    expect(apiFetchMock).toHaveBeenCalledWith('/auth/logout', { method: 'POST' });
+    expect(tokenAtCall).toBe('a');
     expect(localStorage.getItem('access_token')).toBeNull();
     expect(localStorage.getItem('user')).toBeNull();
-    expect(routerPush).toHaveBeenCalledWith('/login');
   });
 });
