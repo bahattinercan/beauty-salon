@@ -17,7 +17,10 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const { apiFetchMock } = vi.hoisted(() => ({ apiFetchMock: vi.fn() }));
 
-vi.mock('@/lib/api', () => ({ apiFetch: apiFetchMock, uploadFile: vi.fn() }));
+vi.mock('@/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api')>();
+  return { ...actual, apiFetch: apiFetchMock };
+});
 
 import SettingsPage from '@/app/settings/page';
 import LocaleProvider from '@/providers/LocaleProvider';
@@ -64,6 +67,16 @@ function languageSelect(): HTMLSelectElement {
   return screen.getByRole('combobox', { name: /^(Dil|Language)$/ }) as HTMLSelectElement;
 }
 
+/**
+ * #27: form yalnız `GET /settings` BAŞARILI olduktan sonra çizilir; bu yüzden
+ * formu okuyan testler önce dil Select'inin görünmesini bekler.
+ */
+async function renderReadyPage(initialMode?: LocaleMode) {
+  const utils = renderPage(initialMode);
+  await screen.findByRole('combobox', { name: /^(Dil|Language)$/ });
+  return utils;
+}
+
 function lastPutBody(): Record<string, unknown> {
   const putCall = apiFetchMock.mock.calls.find(
     ([, options]) => (options as RequestInit | undefined)?.method === 'PUT'
@@ -87,7 +100,7 @@ describe('Ayarlar — dil kartı', () => {
       get: () => 'en-US',
     });
     mockApi();
-    renderPage();
+    await renderReadyPage();
 
     const select = languageSelect();
     await waitFor(() => expect(select.value).toBe('system'));
@@ -99,9 +112,9 @@ describe('Ayarlar — dil kartı', () => {
     ]);
   });
 
-  test('Türkçe arayüzde seçenek etiketleri Türkçedir', () => {
+  test('Türkçe arayüzde seçenek etiketleri Türkçedir', async () => {
     mockApi();
-    renderPage('tr');
+    await renderReadyPage('tr');
 
     const select = languageSelect();
     expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
@@ -117,7 +130,7 @@ describe('Ayarlar — dil seçimi anında uygulanır', () => {
   test('"en" seçilince başlık ve alan etiketleri İngilizceye döner', async () => {
     mockApi();
     const user = userEvent.setup();
-    renderPage('tr');
+    await renderReadyPage('tr');
 
     expect(screen.getByRole('heading', { name: 'Ayarlar' })).toBeTruthy();
     expect(screen.getByText('Platform adı')).toBeTruthy();
@@ -147,7 +160,7 @@ describe('Ayarlar — kaydetme', () => {
   test('PUT gövdesinde language:"en" ve diğer ayarlar yer alır', async () => {
     mockApi();
     const user = userEvent.setup();
-    renderPage('tr');
+    await renderReadyPage('tr');
 
     await user.selectOptions(languageSelect(), 'en');
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
@@ -165,7 +178,7 @@ describe('Ayarlar — kaydetme', () => {
   test('başarılı kayıt bildirimi aktif dilde gösterilir', async () => {
     mockApi();
     const user = userEvent.setup();
-    renderPage('tr');
+    await renderReadyPage('tr');
 
     await user.click(screen.getByRole('button', { name: 'Ayarları kaydet' }));
 
@@ -201,5 +214,62 @@ describe('Ayarlar — sunucu dili senkronu', () => {
 
     await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
     expect(languageSelect().value).toBe('tr');
+  });
+});
+
+/* ---------------- #27: yükleme başarısızken kaydetmek imkânsız ---------------- */
+
+describe('Ayarlar — yükleme kapısı (#27)', () => {
+  test('GET /settings başarısızsa hata durumu çizilir, form ve Kaydet yoktur', async () => {
+    apiFetchMock.mockRejectedValueOnce(new Error('Sunucuya ulaşılamadı'));
+    renderPage('tr');
+
+    expect(await screen.findByText('Sunucuya ulaşılamadı')).toBeTruthy();
+    // Hiçbir alan düzenlenemez: varsayılanlar ekranda bile yok.
+    expect(screen.queryByLabelText('Platform adı')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: /^(Dil|Language)$/ })).toBeNull();
+    // Kaydet yolu kapalı: ne üst ne alt düğme var.
+    expect(screen.queryByRole('button', { name: 'Kaydet' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ayarları kaydet' })).toBeNull();
+    // PUT hiç denenmez (tek çağrı: başarısız GET).
+    expect(apiFetchMock).toHaveBeenCalledTimes(1);
+    expect(apiFetchMock.mock.calls.every(([, options]) => options?.method !== 'PUT')).toBe(true);
+  });
+
+  test('yeniden dene başarılı olursa gerçek değerler yüklenir ve form açılır', async () => {
+    apiFetchMock
+      .mockRejectedValueOnce(new Error('Sunucuya ulaşılamadı'))
+      .mockResolvedValueOnce({
+        success: true,
+        data: serverSettings({ platformName: 'Gerçek Platform', maxLoginAttempts: 9 }),
+      });
+    const user = userEvent.setup();
+    renderPage('tr');
+
+    await screen.findByText('Sunucuya ulaşılamadı');
+    await user.click(screen.getByRole('button', { name: 'Yeniden dene' }));
+
+    const platformInput = (await screen.findByLabelText('Platform adı')) as HTMLInputElement;
+    expect(platformInput.value).toBe('Gerçek Platform');
+    expect((screen.getByLabelText('Maksimum giriş denemesi') as HTMLInputElement).value).toBe('9');
+    expect(screen.getByRole('button', { name: 'Ayarları kaydet' })).toBeTruthy();
+    expect(screen.queryByText('Sunucuya ulaşılamadı')).toBeNull();
+  });
+
+  test('PUT başarısızsa API mesajı gösterilir (genel anahtar değil)', async () => {
+    const { ApiError } = await import('@/lib/api');
+    apiFetchMock.mockImplementation((path: string, options?: RequestInit) => {
+      if (options?.method === 'PUT') {
+        return Promise.reject(new ApiError(400, 'maxLoginAttempts 1 ile 10 arasında olmalı'));
+      }
+      return Promise.resolve({ success: true, data: serverSettings() });
+    });
+    const user = userEvent.setup();
+    await renderReadyPage('tr');
+
+    await user.click(screen.getByRole('button', { name: 'Ayarları kaydet' }));
+
+    expect(await screen.findByText('maxLoginAttempts 1 ile 10 arasında olmalı')).toBeTruthy();
+    expect(screen.queryByText('Ayarlar kaydedilirken bir hata oluştu.')).toBeNull();
   });
 });

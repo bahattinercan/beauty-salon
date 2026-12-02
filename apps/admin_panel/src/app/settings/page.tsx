@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Save, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import { apiFetch } from '@/lib/api';
@@ -8,9 +8,18 @@ import PageHeader from '@/components/shell/PageHeader';
 import Button from '@/components/ui/Button';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Field, Input, Select, Toggle } from '@/components/ui/Field';
+import { ErrorState, LoadingBlock } from '@/components/ui/States';
 import { cx } from '@/lib/cx';
 import { useI18n } from '@/providers/LocaleProvider';
 import { LOCALE_STORAGE_KEY, parseLocaleMode, type LocaleMode } from '@/lib/i18n';
+
+/**
+ * #27 — yükleme aşaması. Form YALNIZ `ready` iken çizilir: `GET /settings`
+ * başarısızken ekranda düzenlenebilir varsayılanlar kalsaydı, bir Kaydet tıklaması
+ * canlı ayarların (giriş denemesi limiti, bildirimler, bakım modu) üzerine
+ * varsayılanları yazardı.
+ */
+type LoadState = 'loading' | 'ready' | 'error';
 
 /** Dil kartındaki üç seçenek; etiket aktif dile göre `t()` ile basılır. */
 const LANGUAGE_OPTIONS: { value: LocaleMode; labelKey: string }[] = [
@@ -83,6 +92,8 @@ export default function SettingsPage() {
   const [maintenanceModeEnabled, setMaintenanceModeEnabled] = useState(false);
 
   const [isSaving, setIsSaving] = useState(false);
+  const [loadState, setLoadState] = useState<LoadState>('loading');
+  const [loadError, setLoadError] = useState<string | null>(null);
   // Metin anahtar olarak tutulur: dil değişince bildirim de çevrilir.
   const [saveMessage, setSaveMessage] = useState<{
     type: 'success' | 'error';
@@ -90,36 +101,54 @@ export default function SettingsPage() {
     detail?: string | null;
   } | null>(null);
 
-  useEffect(() => {
-    apiFetch<{ data: Record<string, unknown> }>('/settings')
-      .then(({ data }) => {
-        setPlatformName(String(data.platformName ?? 'Beauty Salon'));
-        setContactEmail(String(data.contactEmail ?? ''));
-        setSupportPhone(String(data.supportPhone ?? ''));
-        setMaxLoginAttempts(Number(data.maxLoginAttempts ?? 5));
-        setTokenDuration(String(data.tokenDuration ?? '30'));
-        setRateLimitingEnabled(Boolean(data.rateLimitingEnabled ?? true));
-        setEmailNotificationsEnabled(Boolean(data.emailNotificationsEnabled ?? true));
-        setNewSalonNotificationsEnabled(Boolean(data.newSalonNotificationsEnabled ?? true));
-        setNewReviewNotificationsEnabled(Boolean(data.newReviewNotificationsEnabled ?? true));
-        setMaintenanceModeEnabled(Boolean(data.maintenanceModeEnabled ?? false));
+  /**
+   * Sunucu ayarlarını yükler. Başarılı olana kadar form çizilmez (#27).
+   * `setState` yalnız `await` sonrasında yapılır (effect gövdesinde senkron
+   * state yazımı yok — `react-hooks/set-state-in-effect`).
+   */
+  const loadSettings = useCallback(async () => {
+    try {
+      const { data } = await apiFetch<{ data: Record<string, unknown> }>('/settings');
+      setPlatformName(String(data.platformName ?? 'Beauty Salon'));
+      setContactEmail(String(data.contactEmail ?? ''));
+      setSupportPhone(String(data.supportPhone ?? ''));
+      setMaxLoginAttempts(Number(data.maxLoginAttempts ?? 5));
+      setTokenDuration(String(data.tokenDuration ?? '30'));
+      setRateLimitingEnabled(Boolean(data.rateLimitingEnabled ?? true));
+      setEmailNotificationsEnabled(Boolean(data.emailNotificationsEnabled ?? true));
+      setNewSalonNotificationsEnabled(Boolean(data.newSalonNotificationsEnabled ?? true));
+      setNewReviewNotificationsEnabled(Boolean(data.newReviewNotificationsEnabled ?? true));
+      setMaintenanceModeEnabled(Boolean(data.maintenanceModeEnabled ?? false));
 
-        // Sunucu dili yalnız yerel tercih yokken uygulanır (yerel seçim önceliklidir).
-        const serverLanguage = parseLocaleMode(
-          typeof data.language === 'string' ? data.language : null
-        );
-        if (serverLanguage && readStoredLocaleMode() === null) setModeRef.current(serverLanguage);
-      })
-      .catch((err: unknown) => {
-        setSaveMessage({
-          type: 'error',
-          messageKey: 'settings.loadFailed',
-          detail: err instanceof Error ? err.message : null,
-        });
-      });
+      // Sunucu dili yalnız yerel tercih yokken uygulanır (yerel seçim önceliklidir).
+      const serverLanguage = parseLocaleMode(
+        typeof data.language === 'string' ? data.language : null
+      );
+      if (serverLanguage && readStoredLocaleMode() === null) setModeRef.current(serverLanguage);
+
+      setLoadError(null);
+      setLoadState('ready');
+    } catch (err: unknown) {
+      setLoadError(err instanceof Error ? err.message : null);
+      setLoadState('error');
+    }
   }, []);
 
+  useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
+
+  /** Yeniden dene: form ancak ikinci deneme BAŞARILI olursa açılır. */
+  const retryLoad = () => {
+    setLoadState('loading');
+    setLoadError(null);
+    void loadSettings();
+  };
+
   const handleSave = async () => {
+    // Form yüklenmeden kaydetmek yok: varsayılanlar canlı ayarların üzerine yazılırdı.
+    if (loadState !== 'ready') return;
+
     setIsSaving(true);
     try {
       await apiFetch('/settings', {
@@ -140,8 +169,13 @@ export default function SettingsPage() {
       });
       setSaveMessage({ type: 'success', messageKey: 'settings.saved' });
       setTimeout(() => setSaveMessage(null), 3000);
-    } catch {
-      setSaveMessage({ type: 'error', messageKey: 'settings.saveFailed' });
+    } catch (err: unknown) {
+      // Sunucunun mesajı gösterilir; yutulursa kullanıcı nedeni göremezdi.
+      setSaveMessage({
+        type: 'error',
+        messageKey: 'settings.saveFailed',
+        detail: err instanceof Error ? err.message : null,
+      });
       setTimeout(() => setSaveMessage(null), 3000);
     } finally {
       setIsSaving(false);
@@ -154,10 +188,13 @@ export default function SettingsPage() {
         title={t('settings.title')}
         subtitle={t('settings.subtitle')}
         actions={
-          <Button size="sm" onClick={handleSave} disabled={isSaving}>
-            <Save className="h-4 w-4" aria-hidden />
-            {isSaving ? t('settings.saving') : t('settings.save')}
-          </Button>
+          // Kaydet yalnız yükleme BAŞARILI olduğunda var (#27).
+          loadState === 'ready' ? (
+            <Button size="sm" onClick={handleSave} disabled={isSaving}>
+              <Save className="h-4 w-4" aria-hidden />
+              {isSaving ? t('settings.saving') : t('settings.save')}
+            </Button>
+          ) : undefined
         }
       />
 
@@ -180,7 +217,14 @@ export default function SettingsPage() {
         </div>
       ) : null}
 
-      <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
+      {loadState === 'loading' ? (
+        <LoadingBlock />
+      ) : loadState === 'error' ? (
+        // Form yerine hata + yeniden dene: düzenlenebilir varsayılan kalmaz.
+        <ErrorState message={loadError ?? t('settings.loadFailed')} onRetry={retryLoad} />
+      ) : (
+        <>
+          <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader
             title={t('settings.sections.appearance')}
@@ -330,11 +374,13 @@ export default function SettingsPage() {
       </div>
 
       <div className="mt-4 flex justify-end">
-        <Button onClick={handleSave} disabled={isSaving}>
+        <Button onClick={handleSave} disabled={isSaving || loadState !== 'ready'}>
           <Save className="h-4 w-4" aria-hidden />
           {isSaving ? t('settings.saving') : t('settings.saveAll')}
         </Button>
       </div>
+        </>
+      )}
     </>
   );
 }
