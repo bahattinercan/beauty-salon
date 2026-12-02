@@ -69,7 +69,9 @@ const validateWorkingHours = (value) => {
   return true;
 };
 
-// PATCH /salons/:id — whitelist DEĞİL: yalnız tip/uzunluk doğrulanır, gövde olduğu gibi geçer.
+// PATCH /salons/:id — burada yalnız tip/uzunluk doğrulanır; alan beyaz listesi
+// denetleyicide uygulanır (salon.controller.js → SALON_UPDATE_FIELDS), yani
+// ownerId, isVerified, ratingAvg, reviewCount gibi kolonlar gövdeyle yazılamaz (#11).
 const updateSalonValidator = [
   body('name').optional().trim().isLength({ min: 2, max: 100 })
     .withMessage('Salon adı 2-100 karakter olmalıdır'),

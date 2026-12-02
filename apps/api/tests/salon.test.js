@@ -350,6 +350,45 @@ describe('Salon API', () => {
         });
 
     });
+
+    // #11 — gövde sahiplik/koruma kolonlarını yazamaz
+    it('ignores ownerId, isVerified, ratingAvg and reviewCount from the create body (#11)', async () => {
+      const res = await supertest(app)
+        .post('/api/v1/salons')
+        .set('Authorization', `Bearer ${owner2Token}`)
+        .send({
+          name: 'Mass Assignment Salon',
+          phone: '+905551112233',
+          address: 'Test Cad. No:9',
+          latitude: 41.0000,
+          longitude: 29.0000,
+          city: 'İstanbul',
+          district: 'Test',
+          ownerId: owner1.id,
+          isVerified: true,
+          isActive: false,
+          ratingAvg: 5,
+          reviewCount: 99,
+        });
+
+      expect(res.status).to.equal(201);
+      expect(res.body.data.ownerId).to.equal(owner2.id);
+      expect(res.body.data.isVerified).to.equal(false);
+      expect(res.body.data.ratingAvg).to.equal(0);
+      expect(res.body.data.reviewCount).to.equal(0);
+
+      const stored = await Salon.findByPk(res.body.data.id);
+      expect(stored.ownerId).to.equal(owner2.id);
+      expect(stored.isVerified).to.equal(false);
+      expect(stored.ratingAvg).to.equal(0);
+      expect(stored.reviewCount).to.equal(0);
+
+      // doğrulanmamış salon herkese açık keşif listesine girmez
+      const list = await supertest(app).get('/api/v1/salons').query({ search: 'Mass Assignment Salon' });
+      expect(list.body.data.data.map(s => s.id)).to.not.include(res.body.data.id);
+
+      await stored.destroy();
+    });
   });
 
   describe('PATCH /salons/:id', () => {
@@ -447,7 +486,7 @@ describe('Salon API', () => {
       expect(invalidTime.status).to.equal(400);
     });
 
-    it('should keep partial owner updates working (validator is not a whitelist)', async () => {
+    it('should keep partial owner updates working (controller whitelists the fields)', async () => {
       const res = await supertest(app)
         .patch(`/api/v1/salons/${salon1.id}`)
         .set('Authorization', `Bearer ${owner1Token}`)
@@ -458,6 +497,34 @@ describe('Salon API', () => {
 
       const salon = await Salon.findByPk(salon1.id);
       await salon.update({ address: salon1.address, city: salon1.city, district: salon1.district });
+    });
+
+    // #11 — PATCH sahiplik aktaramaz, doğrulama/rating kolonlarını değiştiremez
+    it('ignores ownerId, isVerified, ratingAvg and reviewCount on update (#11)', async () => {
+      const before = await Salon.findByPk(salon1.id);
+
+      const res = await supertest(app)
+        .patch(`/api/v1/salons/${salon1.id}`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({
+          name: before.name,
+          ownerId: owner2.id,
+          isVerified: !before.isVerified,
+          ratingAvg: 5,
+          reviewCount: 42,
+        });
+
+      expect(res.status).to.equal(200);
+      expect(res.body.data.ownerId).to.equal(owner1.id);
+      expect(res.body.data.isVerified).to.equal(before.isVerified);
+      expect(res.body.data.ratingAvg).to.equal(before.ratingAvg);
+      expect(res.body.data.reviewCount).to.equal(before.reviewCount);
+
+      const stored = await Salon.findByPk(salon1.id);
+      expect(stored.ownerId).to.equal(owner1.id);
+      expect(stored.isVerified).to.equal(before.isVerified);
+      expect(stored.ratingAvg).to.equal(before.ratingAvg);
+      expect(stored.reviewCount).to.equal(before.reviewCount);
     });
   });
 

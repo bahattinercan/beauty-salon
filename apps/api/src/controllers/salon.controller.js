@@ -5,6 +5,23 @@ const { Salon, User, Staff, Service, ServiceCategory, Review } = require('../mod
 const { successResponse, paginate, paginatedResponse, calculateDistance } = require('../utils/helpers');
 const { sendEmailChangeOtp } = require('../utils/mailer');
 const { sendSmsOtp } = require('../utils/sms');
+const { pickWritableFields } = require('../utils/writableFields');
+
+// Gövdeyle yazılabilen salon kolonları (#11). ownerId oturumdan gelir;
+// isVerified yalnız PATCH /salons/:id/verify, isActive yalnız PATCH/DELETE ile değişir;
+// ratingAvg/reviewCount yalnız yorum akışından güncellenir.
+const SALON_CREATE_FIELDS = [
+  'name', 'phone', 'email', 'address', 'city', 'district',
+  'latitude', 'longitude', 'description', 'workingHours',
+  'logoUrl', 'coverImageUrl', 'galleryImages', 'priceRange',
+];
+
+// PATCH listesi create'ten farklı: email OTP akışına ait, isActive PATCH ile kapatılabilir.
+const SALON_UPDATE_FIELDS = [
+  'name', 'phone', 'address', 'city', 'district',
+  'latitude', 'longitude', 'description', 'workingHours',
+  'logoUrl', 'coverImageUrl', 'galleryImages', 'priceRange', 'isActive',
+];
 
 // GET /salons
 const getAll = async (req, res, next) => {
@@ -128,7 +145,7 @@ const getById = async (req, res, next) => {
 const create = async (req, res, next) => {
   try {
     const salon = await Salon.create({
-      ...req.body,
+      ...pickWritableFields(req.body, SALON_CREATE_FIELDS),
       ownerId: req.user.id,
     });
     successResponse(res, salon, 201);
@@ -148,9 +165,10 @@ const update = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Bu salon üzerinde yetkiniz yok' });
     }
 
-    // E-posta değişikliği doğrudan PATCH ile yapılamaz, ayrı OTP akışı gerekir
-    const { email, pendingEmail, emailChangeToken, emailChangeTokenExpiry, ...safeBody } = req.body;
-    await salon.update(safeBody);
+    // E-posta değişikliği doğrudan PATCH ile yapılamaz, ayrı OTP akışı gerekir.
+    // Beyaz liste dışındaki ownerId, isVerified, ratingAvg, reviewCount, pending*,
+    // *Token* ve email alanları gövdeden gelirse sessizce yok sayılır (#11).
+    await salon.update(pickWritableFields(req.body, SALON_UPDATE_FIELDS));
     successResponse(res, salon);
   } catch (error) {
     next(error);
