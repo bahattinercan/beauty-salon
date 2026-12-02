@@ -1,7 +1,45 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../app/environment.dart';
 import '../constants/api_constants.dart';
+
+/// #34 — Gövde logu varsayılan olarak KAPALI. Yalnız hata ayıklarken
+/// `--dart-define=API_LOG_BODIES=true` verilerek açılır. `kDebugMode` false olan
+/// release/profile derlemelerinde hiçbir log interceptor'ı takılmaz.
+const bool kLogHttpBodies = bool.fromEnvironment('API_LOG_BODIES');
+
+const String kLogMask = '***';
+
+// Parola ve token değerleri: `Authorization` başlığı, JSON gövdesi ve
+// `key: value` / `key=value` biçimleri.
+final RegExp _jsonSecretPattern = RegExp(
+  r'''("(?:password|newPassword|currentPassword|token|refreshToken|accessToken|passwordResetToken)"\s*:\s*)"[^"]*"''',
+  caseSensitive: false,
+);
+final RegExp _assignmentSecretPattern = RegExp(
+  r'((?:password|newPassword|currentPassword|token|refreshToken|accessToken)[\s:=]+)(?!["\s*])[^\s,"&}]+',
+  caseSensitive: false,
+);
+final RegExp _bearerPattern = RegExp(r'(Bearer\s+)[A-Za-z0-9._~+/=-]+');
+
+/// Log satırındaki gizli değerleri maskeler. Gövde logu açıkken bile parola ve
+/// token değerleri düz metin olarak günlüğe düşmez.
+String redactSensitiveLogLine(String line) {
+  final maskedBearer = line.replaceAllMapped(
+    _bearerPattern,
+    (m) => '${m[1]}$kLogMask',
+  );
+  final maskedJson = maskedBearer.replaceAllMapped(
+    _jsonSecretPattern,
+    (m) => '${m[1]}"$kLogMask"',
+  );
+  return maskedJson.replaceAllMapped(
+    _assignmentSecretPattern,
+    (m) => '${m[1]}$kLogMask',
+  );
+}
+
 
 class ApiClient {
   late final Dio _dio;
@@ -22,11 +60,28 @@ class ApiClient {
     ));
 
     _dio.interceptors.add(_AuthInterceptor(_storage, _dio));
-    _dio.interceptors.add(LogInterceptor(
-      requestBody: true,
-      responseBody: true,
+
+    // #34 — Log interceptor'ı yalnız debug'da ve gövde logu varsayılan kapalı.
+    final logInterceptor = buildLogInterceptor(isDebug: kDebugMode);
+    if (logInterceptor != null) {
+      _dio.interceptors.add(logInterceptor);
+    }
+  }
+
+  /// Release/profile'da `null` döner: hiçbir istek/yanıt gövdesi loglanmaz.
+  /// Debug'da gövde logu `--dart-define=API_LOG_BODIES=true` verilmedikçe kapalı,
+  /// başlıklar her durumda kapalı (Bearer token günlüğe düşmez).
+  @visibleForTesting
+  static LogInterceptor? buildLogInterceptor({required bool isDebug}) {
+    if (!isDebug) return null;
+    return LogInterceptor(
+      requestBody: kLogHttpBodies,
+      responseBody: kLogHttpBodies,
+      requestHeader: false,
+      responseHeader: false,
       error: true,
-    ));
+      logPrint: (obj) => debugPrint(redactSensitiveLogLine('$obj')),
+    );
   }
 
   Dio get dio => _dio;
