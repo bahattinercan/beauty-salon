@@ -1,11 +1,30 @@
 const fs = require('fs');
 const multer = require('multer');
-const path = require('path');
 const { v4: uuid } = require('uuid');
 
 const UPLOAD_DEST = process.env.UPLOAD_DEST || './uploads';
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/ogg', 'video/quicktime'];
+
+// #12 — Depolanan uzantı yalnız doğrulanan MIME tipinden türetilir; istemcinin
+// gönderdiği dosya adı (x.html, x.svg, x.exe …) hiçbir zaman uzantıya sızmaz.
+// Uzantı haritası tek doğruluk kaynağıdır: izin listeleri bu haritanın anahtarlarıdır.
+const IMAGE_EXTENSIONS = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+};
+
+const VIDEO_EXTENSIONS = {
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
+  'video/ogg': '.ogv',
+  'video/quicktime': '.mov',
+};
+
+const EXTENSIONS_BY_MIMETYPE = { ...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS };
+
+const ALLOWED_TYPES = Object.keys(IMAGE_EXTENSIONS);
+const ALLOWED_VIDEO_TYPES = Object.keys(VIDEO_EXTENSIONS);
 const MAX_SIZE = parseInt(process.env.MAX_FILE_SIZE, 10) || 5 * 1024 * 1024;
 const MAX_VIDEO_SIZE = parseInt(process.env.MAX_VIDEO_SIZE, 10) || 50 * 1024 * 1024;
 const MAX_FILE_COUNT = 10;
@@ -17,7 +36,12 @@ const storage = multer.diskStorage({
     cb(null, UPLOAD_DEST);
   },
   filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname);
+    const ext = EXTENSIONS_BY_MIMETYPE[file.mimetype];
+    if (!ext) {
+      const error = new Error('Desteklenmeyen dosya tipi');
+      error.statusCode = 400;
+      return cb(error);
+    }
     cb(null, `${uuid()}${ext}`);
   },
 });

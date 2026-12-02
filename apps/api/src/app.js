@@ -75,7 +75,14 @@ if (process.env.NODE_ENV === 'development') {
 // Global helmet() ayarları bilinçli olarak gevşetilmedi (AP-009 §CORP).
 app.use('/uploads', express.static(
   path.resolve(process.cwd(), process.env.UPLOAD_DEST || './uploads'),
-  { setHeaders: (res) => res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin') },
+  {
+    setHeaders: (res) => {
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      // Yüklenen uzantılar MIME tipinden türetiliyor (#12); yine de tarayıcının
+      // içerik koklamasını kapatıp sunulan tipi dosya uzantısıyla sınırlı tut.
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+    },
+  },
 ));
 
 // ==================== ROUTES ====================

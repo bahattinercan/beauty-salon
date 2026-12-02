@@ -129,6 +129,65 @@ describe('Upload API', () => {
       expect(res.body.message).to.include('JPEG');
     });
 
+    it('should reject text/html with 400 (arbitrary file type hosting)', async () => {
+      const res = await upload('/api/v1/upload/single', [
+        { name: 'file', filename: 'x.html', type: 'text/html', data: Buffer.from('<script>alert(1)</script>') },
+      ]);
+
+      expect(res.status).to.equal(400);
+      expect(res.body).to.have.property('success', false);
+      expect(res.body.message).to.equal('Sadece JPEG, PNG, WebP ve GIF dosyaları yüklenebilir');
+    });
+
+    // #12 regresyonu: uzantı istemci dosya adından değil, doğrulanan MIME tipinden gelir.
+    it('should store a .html filename as .png when the mimetype is image/png', async () => {
+      const res = await upload('/api/v1/upload/single', [
+        { name: 'file', filename: 'x.html', type: 'image/png', data: PNG },
+      ]);
+
+      expect(res.status).to.equal(200);
+      expect(res.body.data.url).to.match(/^\/uploads\/[a-f0-9-]+\.png$/);
+      expect(res.body.data.url).to.not.match(/\.html$/);
+      expect(res.body.data.originalName).to.equal('x.html');
+      track(res.body.data.url);
+    });
+
+    it('should never serve a client filename extension (.svg/.exe) under /uploads', async () => {
+      for (const filename of ['x.svg', 'x.exe', 'x.html']) {
+        const res = await upload('/api/v1/upload/single', [
+          { name: 'file', filename, type: 'image/png', data: PNG },
+        ]);
+
+        expect(res.status).to.equal(200);
+        expect(res.body.data.url).to.match(/^\/uploads\/[a-f0-9-]+\.png$/);
+        track(res.body.data.url);
+
+        const served = await supertest(app).get(res.body.data.url);
+        expect(served.status).to.equal(200);
+        expect(served.headers['content-type']).to.match(/^image\/png/);
+        expect(served.headers['x-content-type-options']).to.equal('nosniff');
+      }
+    });
+
+    it('should map every allowed image mimetype to its fixed extension', async () => {
+      const cases = [
+        { type: 'image/jpeg', ext: '.jpg', originalName: 'payload.html' },
+        { type: 'image/png', ext: '.png', originalName: 'payload.svg' },
+        { type: 'image/webp', ext: '.webp', originalName: 'payload.exe' },
+        { type: 'image/gif', ext: '.gif', originalName: 'payload.htm' },
+      ];
+
+      for (const item of cases) {
+        const res = await upload('/api/v1/upload/single', [
+          { name: 'file', filename: item.originalName, type: item.type, data: PNG },
+        ]);
+
+        expect(res.status).to.equal(200);
+        expect(res.body.data.url).to.match(new RegExp(`^/uploads/[a-f0-9-]+\\${item.ext}$`));
+        track(res.body.data.url);
+      }
+    });
+
     it('should reject a file larger than MAX_FILE_SIZE with 400', async () => {
       const res = await upload('/api/v1/upload/single', [
         { name: 'file', filename: 'huge.png', type: 'image/png', data: OVERSIZED },
@@ -243,6 +302,16 @@ describe('Upload API', () => {
       const served = await supertest(app).get(res.body.data.url);
       expect(served.status).to.equal(200);
       expect(served.body.length).to.equal(MP4.length);
+    });
+
+    it('should store video extensions from the mimetype, not the client filename', async () => {
+      const res = await upload('/api/v1/upload/video', [
+        { name: 'file', filename: 'tanitim.html', type: 'video/mp4', data: MP4 },
+      ]);
+
+      expect(res.status).to.equal(200);
+      expect(res.body.data.url).to.match(/^\/uploads\/[a-f0-9-]+\.mp4$/);
+      track(res.body.data.url);
     });
 
     it('should reject an image mimetype with 400', async () => {
