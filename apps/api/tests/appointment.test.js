@@ -352,8 +352,18 @@ describe('Appointment API', () => {
       const nextSunday = new Date();
       const deltaToSunday = (7 - nextSunday.getDay()) % 7 || 7;
       nextSunday.setDate(nextSunday.getDate() + deltaToSunday);
-      const sundayStr = nextSunday.toISOString().split('T')[0];
+      // YYYY-MM-DD YEREL parçalardan kurulur: `toISOString()` UTC'ye çevirir ve
+      // UTC+X dilimlerinde gece yarısından sonraki ilk saatlerde BİR ÖNCEKİ günü
+      // yazar (00:29 +03:00 pazar → 'cumartesi'). O durumda test pazar yerine
+      // salon2'nin cumartesi saatlerini doğruluyor ve 400 yerine 409 alıyordu
+      // (ortam kaynaklı; iddia değişmedi).
+      const sundayStr = [
+        nextSunday.getFullYear(),
+        String(nextSunday.getMonth() + 1).padStart(2, '0'),
+        String(nextSunday.getDate()).padStart(2, '0'),
+      ].join('-');
       expect(nextSunday.getDay(), 'test tarihi pazar olmalı').to.equal(0);
+      expect(new Date(sundayStr).getDay(), 'gönderilen tarih pazar olmalı').to.equal(0);
 
       const res = await supertest(app)
         .post('/api/v1/appointments')
