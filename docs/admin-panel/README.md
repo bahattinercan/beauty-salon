@@ -84,6 +84,20 @@ ShellRoute (SalonMainScaffold)
   /reviews                      → ReviewsScreen
 ```
 
+### Guard (oturum ve rol kapısı)
+
+Panelde oturum kontrolü TEK yerde durur; sayfalarda kopya kontrol yoktur:
+
+| Katman | Dosya | Ne yapar |
+|--------|-------|----------|
+| Sunucu | `src/middleware.ts` | `admin_session` çerezi `ADMIN` değilse korumalı her yolu `/login`e yönlendirir (`/login` ve Next varlıkları hariç). Karar saf fonksiyondadır: `src/lib/routeGuard.ts` → `decideRouteGuard`. |
+| İstemci | `src/components/shell/RequireAdmin.tsx` | `AppShell` bunu sarar. Access token yoksa yönlendirir; rolü login anındaki kopyadan değil **canlı** `GET /users/me` yanıtından okur, `ADMIN` değilse oturumu temizleyip `/login`e gider. Doğrulama bitene kadar kabuk ve gezinme çizilmez. |
+
+- Çerez login'de yazılır (`setSessionCookie(user.role)`), çıkışta ve oturum düşüşünde silinir (`clearStoredSession`).
+- Token'lar bugün `localStorage`'da; bu yüzden middleware yalnız işaret çerezini okuyabilir. Yetkinin son sözü API'dedir (`authorize('ADMIN')`); panel, taşıyamayacağı ekranı hiç yüklemez.
+- Yeni bir sayfa `src/app` altına eklendiğinde guard otomatik kapsar; sayfaya ayrıca token kontrolü YAZILMAZ.
+- Giriş gerektirmeyen yeni bir yol eklenirse `routeGuard.ts` içindeki `PUBLIC_PATHS` listesine yazılır.
+
 ---
 
 ## Layout

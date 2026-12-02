@@ -182,11 +182,7 @@ export default function AppointmentsPage() {
    * Suspense sınırı zorunlu kıldığı için `window.location` (AP-007 deseni).
    */
   useEffect(() => {
-    if (!localStorage.getItem("access_token")) {
-      router.push("/login");
-      return;
-    }
-
+    // Oturum kontrolü TEK yerde: `middleware.ts` + `RequireAdmin` (#26).
     const params = new URLSearchParams(window.location.search);
     const fromUrl = parseAppointmentsQuery(window.location.search);
     const stored = Number(localStorage.getItem(PAGE_SIZE_STORAGE_KEY));
@@ -198,7 +194,7 @@ export default function AppointmentsPage() {
 
     setQuery(normalizeQuery({ ...fromUrl, limit }));
     setHydrated(true);
-  }, [router]);
+  }, []);
 
   const fetchAppointments = useCallback(
     async (search: string, signal: AbortSignal) => {

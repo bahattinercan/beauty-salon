@@ -6,6 +6,7 @@ import { Menu } from 'lucide-react';
 import SideRail from '@/components/shell/SideRail';
 import BottomPillNav from '@/components/shell/BottomPillNav';
 import MobileDrawer from '@/components/shell/MobileDrawer';
+import RequireAdmin from '@/components/shell/RequireAdmin';
 import ThemeToggle from '@/components/ThemeToggle';
 import { DashboardProvider } from '@/providers/DashboardProvider';
 import { useI18n } from '@/providers/LocaleProvider';
@@ -29,41 +30,44 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return <main className="min-h-dvh bg-background">{children}</main>;
   }
 
+  // Guarden kabuk: oturum/rol doğrulanmadan ray, gezinme ve sayfa çizilmez (#26).
   return (
-    <div className="min-h-dvh bg-background">
-      <div className="flex min-h-dvh">
-        <SideRail />
+    <RequireAdmin>
+      <div className="min-h-dvh bg-background">
+        <div className="flex min-h-dvh">
+          <SideRail />
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex min-h-14 items-center gap-2 border-b border-border bg-surface/95 px-4 backdrop-blur lg:hidden">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label={t('nav.aria.open')}
-              aria-expanded={drawerOpen}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-field text-fg hover:bg-surface-variant"
-            >
-              <Menu className="h-5 w-5" aria-hidden />
-            </button>
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-pill bg-primary-solid text-on-primary">
-              <span className="font-display text-[11px] font-extrabold">BS</span>
-            </span>
-            <span className="min-w-0 truncate font-display text-sm font-extrabold text-fg">
-              {t('shell.brand')}
-            </span>
-            <span className="ml-auto">
-              <ThemeToggle />
-            </span>
-          </header>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header className="sticky top-0 z-30 flex min-h-14 items-center gap-2 border-b border-border bg-surface/95 px-4 backdrop-blur lg:hidden">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label={t('nav.aria.open')}
+                aria-expanded={drawerOpen}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-field text-fg hover:bg-surface-variant"
+              >
+                <Menu className="h-5 w-5" aria-hidden />
+              </button>
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-pill bg-primary-solid text-on-primary">
+                <span className="font-display text-[11px] font-extrabold">BS</span>
+              </span>
+              <span className="min-w-0 truncate font-display text-sm font-extrabold text-fg">
+                {t('shell.brand')}
+              </span>
+              <span className="ml-auto">
+                <ThemeToggle />
+              </span>
+            </header>
 
-          <main className="min-w-0 flex-1 p-4 pb-28 sm:p-6 lg:p-8 lg:pb-8">{
-            <DashboardProvider>{children}</DashboardProvider>
-          }</main>
+            <main className="min-w-0 flex-1 p-4 pb-28 sm:p-6 lg:p-8 lg:pb-8">{
+              <DashboardProvider>{children}</DashboardProvider>
+            }</main>
+          </div>
         </div>
-      </div>
 
-      <BottomPillNav onMore={() => setDrawerOpen(true)} />
-      <MobileDrawer open={drawerOpen} onClose={closeDrawer} />
-    </div>
+        <BottomPillNav onMore={() => setDrawerOpen(true)} />
+        <MobileDrawer open={drawerOpen} onClose={closeDrawer} />
+      </div>
+    </RequireAdmin>
   );
 }

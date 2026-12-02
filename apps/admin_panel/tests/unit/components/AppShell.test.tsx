@@ -11,14 +11,18 @@
  * `src/**` değişmez.
  */
 import { describe, expect, test, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const navState = vi.hoisted(() => ({ pathname: '/' }));
+const { apiFetchMock } = vi.hoisted(() => ({ apiFetchMock: vi.fn() }));
 vi.mock('next/navigation', () => ({
   usePathname: () => navState.pathname,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
 }));
+
+// #26: kabuk artık `RequireAdmin` ile sarılı; rol canlı `GET /users/me`den okunur.
+vi.mock('@/lib/api', () => ({ apiFetch: apiFetchMock, uploadFile: vi.fn() }));
 
 vi.mock('@/providers/DashboardProvider', () => ({
   DashboardProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -40,6 +44,19 @@ function renderShell(children: React.ReactNode = <p>sayfa içeriği</p>) {
   );
 }
 
+/**
+ * Panel modu: guard geçmeden kabuk basılmaz (#26). Oturum + ADMIN rolü kurulur ve
+ * rayın görünmesi beklenir.
+ */
+async function renderAdminShell(children: React.ReactNode = <p>sayfa içeriği</p>) {
+  localStorage.setItem('access_token', 'tok-test');
+  apiFetchMock.mockReset();
+  apiFetchMock.mockResolvedValue({ data: { role: 'ADMIN' } });
+  const utils = renderShell(children);
+  await screen.findByRole('complementary');
+  return utils;
+}
+
 describe('AppShell — /login yalın modu', () => {
   test('giriş yolunda yalnız main basılır; gezinme ve çekmece yoktur', () => {
     navState.pathname = '/login';
@@ -58,9 +75,9 @@ describe('AppShell — /login yalın modu', () => {
 });
 
 describe('AppShell — panel modu', () => {
-  test('sol ray, alt pill nav ve header aynı anda kurulur', () => {
+  test('sol ray, alt pill nav ve header aynı anda kurulur', async () => {
     navState.pathname = '/';
-    renderShell();
+    await renderAdminShell();
 
     expect(screen.getByRole('complementary')).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Ana gezinme' })).toBeTruthy();
@@ -68,17 +85,33 @@ describe('AppShell — panel modu', () => {
     expect(screen.getByRole('button', { name: 'Menüyü aç' })).toBeTruthy();
   });
 
-  test('children main içinde render edilir', () => {
+  test('children main içinde render edilir', async () => {
     navState.pathname = '/salons';
-    renderShell(<p>salon listesi</p>);
+    await renderAdminShell(<p>salon listesi</p>);
     const main = screen.getByRole('main');
     expect(main.contains(screen.getByText('salon listesi'))).toBe(true);
+  });
+
+  test('oturum yokken kabuk ve gezinme çizilmez (#26)', async () => {
+    navState.pathname = '/users';
+    localStorage.removeItem('access_token');
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { replace: vi.fn() },
+    });
+    apiFetchMock.mockReset();
+    renderShell();
+
+    await waitFor(() => expect(apiFetchMock).not.toHaveBeenCalled());
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Ana gezinme' })).toBeNull();
+    expect(screen.queryByText('sayfa içeriği')).toBeNull();
   });
 
   test('"Menüyü aç" çekmeceyi açar ve aria-expanded senkronlanır', async () => {
     navState.pathname = '/';
     const user = userEvent.setup();
-    renderShell();
+    await renderAdminShell();
 
     const trigger = screen.getByRole('button', { name: 'Menüyü aç' });
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
@@ -95,7 +128,7 @@ describe('AppShell — panel modu', () => {
   test('çekmecedeki X düğmesi çekmeceyi kapatır (aria-expanded geri döner)', async () => {
     navState.pathname = '/';
     const user = userEvent.setup();
-    renderShell();
+    await renderAdminShell();
 
     await user.click(screen.getByRole('button', { name: 'Menüyü aç' }));
     await user.click(screen.getByRole('button', { name: 'Kapat' }));

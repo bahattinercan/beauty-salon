@@ -193,11 +193,7 @@ export default function SalonsPage() {
    * Suspense sınırı zorunlu kılıyordu → `window.location` (mevcut desen).
    */
   useEffect(() => {
-    if (!localStorage.getItem("access_token")) {
-      router.push("/login");
-      return;
-    }
-
+    // Oturum kontrolü TEK yerde: `middleware.ts` + `RequireAdmin` (#26).
     const params = new URLSearchParams(window.location.search);
     const fromUrl = parseSalonsQuery(window.location.search);
     const stored = Number(localStorage.getItem(PAGE_SIZE_STORAGE_KEY));
@@ -209,7 +205,7 @@ export default function SalonsPage() {
 
     setQuery(normalizeQuery({ ...fromUrl, limit }));
     setHydrated(true);
-  }, [router]);
+  }, []);
 
   const fetchSalons = useCallback(
     async (search: string, signal: AbortSignal) => {

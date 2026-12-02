@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { useI18n } from '@/providers/LocaleProvider';
 import { cx } from '@/lib/cx';
+import { setSessionCookie } from '@/lib/routeGuard';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
 
@@ -51,6 +52,9 @@ export default function LoginPage() {
       localStorage.setItem('access_token', data.data.accessToken);
       localStorage.setItem('refresh_token', data.data.refreshToken);
       localStorage.setItem('user', JSON.stringify(data.data.user));
+      // Token'lar localStorage'da; middleware yalnız çerez görebildiği için
+      // oturum işareti burada yazılır (#26). Değer rol: ADMIN dışı içeri girmez.
+      setSessionCookie(data.data.user.role);
 
       router.push('/');
     } catch (err: unknown) {

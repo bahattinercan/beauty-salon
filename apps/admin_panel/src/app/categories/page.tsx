@@ -183,11 +183,7 @@ export default function CategoriesPage() {
    * için `window.location.search` kullanılır.
    */
   useEffect(() => {
-    if (!localStorage.getItem("access_token")) {
-      router.push("/login");
-      return;
-    }
-
+    // Oturum kontrolü TEK yerde: `middleware.ts` + `RequireAdmin` (#26).
     const params = new URLSearchParams(window.location.search);
     const fromUrl = parseCategoriesQuery(window.location.search);
     const stored = Number(localStorage.getItem(PAGE_SIZE_STORAGE_KEY));
@@ -199,7 +195,7 @@ export default function CategoriesPage() {
 
     setQuery(normalizeQuery({ ...fromUrl, limit }));
     setHydrated(true);
-  }, [router]);
+  }, []);
 
   /** GET /categories tüm listeyi döndürür; filtreleme/sayfalama istemci tarafında. */
   const fetchCategories = useCallback(
