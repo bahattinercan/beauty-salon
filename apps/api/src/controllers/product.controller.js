@@ -1,6 +1,13 @@
 const { Product, Salon } = require('../models');
 const { Op } = require('sequelize');
 const { successResponse } = require('../utils/helpers');
+const { pickWritableFields } = require('../utils/writableFields');
+
+// Gövdeyle yazılabilen ürün kolonları (#14). salonId her zaman req.params'tan gelir
+// (create) ve PATCH'te hiç yazılmaz, böylece ürün başka salona taşınamaz.
+const PRODUCT_WRITE_FIELDS = [
+  'name', 'description', 'price', 'stockQuantity', 'images', 'category', 'isActive',
+];
 
 // GET /salons/:salonId/products
 const getBySalon = async (req, res, next) => {
@@ -45,7 +52,10 @@ const create = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Bu salon üzerinde yetkiniz yok' });
     }
 
-    const product = await Product.create({ ...req.body, salonId: req.params.salonId });
+    const product = await Product.create({
+      ...pickWritableFields(req.body, PRODUCT_WRITE_FIELDS),
+      salonId: req.params.salonId,
+    });
     successResponse(res, product, 201);
   } catch (error) {
     next(error);
@@ -63,7 +73,7 @@ const update = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Yetkiniz yok' });
     }
 
-    await product.update(req.body);
+    await product.update(pickWritableFields(req.body, PRODUCT_WRITE_FIELDS));
     successResponse(res, product);
   } catch (error) {
     next(error);

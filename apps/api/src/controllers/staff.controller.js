@@ -1,5 +1,10 @@
 const { Staff, Service, Salon, StaffService, ServiceCategory } = require('../models');
 const { successResponse } = require('../utils/helpers');
+const { pickWritableFields } = require('../utils/writableFields');
+
+// Gövdeyle yazılabilen çalışan kolonları (#14). salonId create'te req.params'tan gelir,
+// PATCH'te hiç yazılmaz; serviceIds ilişki tablosu için ayrı ele alınır.
+const STAFF_WRITE_FIELDS = ['fullName', 'title', 'bio', 'avatarUrl', 'isActive'];
 
 // GET /salons/:salonId/staff
 const getBySalon = async (req, res, next) => {
@@ -28,8 +33,9 @@ const create = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Bu salon üzerinde yetkiniz yok' });
     }
 
-    const { serviceIds, ...staffData } = req.body;
-    const staff = await Staff.create({ ...staffData, salonId: req.params.salonId });
+    const { serviceIds } = req.body;
+    const payload = pickWritableFields(req.body, STAFF_WRITE_FIELDS);
+    const staff = await Staff.create({ ...payload, salonId: req.params.salonId });
 
     if (serviceIds && serviceIds.length > 0) {
       const records = serviceIds.map(serviceId => ({ staffId: staff.id, serviceId }));
@@ -56,8 +62,8 @@ const update = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Yetkiniz yok' });
     }
 
-    const { serviceIds, ...staffData } = req.body;
-    await staff.update(staffData);
+    const { serviceIds } = req.body;
+    await staff.update(pickWritableFields(req.body, STAFF_WRITE_FIELDS));
 
     if (serviceIds !== undefined) {
       await StaffService.destroy({ where: { staffId: staff.id } });

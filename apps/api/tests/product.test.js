@@ -260,6 +260,26 @@ describe('Product API', () => {
 
       await Product.findByPk(res.body.data.id).then(p => p.destroy());
     });
+
+    // #14 — gövdedeki yabancı salonId yok sayılır, kayıt rota salonuna bağlanır
+    it('ignores a foreign salonId in the create body (#14)', async () => {
+      const res = await supertest(app)
+        .post(`/api/v1/salons/${salon1.id}/products`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({
+          name: 'Body SalonId Product',
+          price: 75,
+          salonId: salon2.id,
+        });
+
+      expect(res.status).to.equal(201);
+      expect(res.body.data.salonId).to.equal(salon1.id);
+
+      const foreignList = await supertest(app).get(`/api/v1/salons/${salon2.id}/products`);
+      expect(foreignList.body.data.map(p => p.id)).to.not.include(res.body.data.id);
+
+      await Product.findByPk(res.body.data.id).then(p => p.destroy());
+    });
   });
 
   // ==================== PATCH /products/:id ====================
@@ -325,6 +345,32 @@ describe('Product API', () => {
       expect(res.status).to.equal(200);
       expect(res.body.data.price).to.equal(150);
       expect(res.body.data.name).to.equal('Full Product'); // unchanged
+
+      await product.destroy();
+    });
+
+    // #14 — PATCH ürünü başka salona taşıyamaz
+    it('ignores salonId from the body on update (#14)', async () => {
+      const product = await Product.create({
+        salonId: salon1.id,
+        name: 'Pinned Product',
+        price: 100,
+      });
+
+      const res = await supertest(app)
+        .patch(`/api/v1/products/${product.id}`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ salonId: salon2.id, name: 'Pinned Product Updated' });
+
+      expect(res.status).to.equal(200);
+      expect(res.body.data.salonId).to.equal(salon1.id);
+      expect(res.body.data.name).to.equal('Pinned Product Updated');
+
+      const stored = await Product.findByPk(product.id);
+      expect(stored.salonId).to.equal(salon1.id);
+
+      const foreignList = await supertest(app).get(`/api/v1/salons/${salon2.id}/products`);
+      expect(foreignList.body.data.map(p => p.id)).to.not.include(product.id);
 
       await product.destroy();
     });

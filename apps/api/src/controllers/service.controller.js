@@ -1,5 +1,19 @@
 const { Service, ServiceCategory, Salon, Staff } = require('../models');
 const { successResponse } = require('../utils/helpers');
+const { pickWritableFields, numericFieldErrors } = require('../utils/writableFields');
+
+// Gövdeyle yazılabilen hizmet kolonları (#14). salonId her zaman req.params'tan
+// gelir; gövde bir hizmeti başka salona taşıyamaz.
+const SERVICE_WRITE_FIELDS = [
+  'categoryId', 'name', 'description', 'price', 'durationMinutes', 'imageUrl', 'isActive',
+];
+
+// Bu uçlarda rota seviyesinde validator yok; sayısal alanlar denetleyicide
+// doğrulanır ki hatalı gövde 500 yerine alan bazlı 400 dönsün (#14).
+const SERVICE_NUMERIC_FIELDS = {
+  price: 'Fiyat sayısal olmalıdır',
+  durationMinutes: 'Süre sayısal olmalıdır',
+};
 
 // GET /services/:id
 const getById = async (req, res, next) => {
@@ -36,7 +50,13 @@ const create = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Bu salon üzerinde yetkiniz yok' });
     }
 
-    const service = await Service.create({ ...req.body, salonId: req.params.salonId });
+    const payload = pickWritableFields(req.body, SERVICE_WRITE_FIELDS);
+    const numericErrors = numericFieldErrors(payload, SERVICE_NUMERIC_FIELDS);
+    if (numericErrors.length > 0) {
+      return res.status(400).json({ success: false, message: 'Doğrulama hatası', errors: numericErrors });
+    }
+
+    const service = await Service.create({ ...payload, salonId: req.params.salonId });
     const result = await Service.findByPk(service.id, {
       include: [{ model: ServiceCategory, as: 'category' }],
     });
@@ -57,7 +77,13 @@ const update = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Yetkiniz yok' });
     }
 
-    await service.update(req.body);
+    const payload = pickWritableFields(req.body, SERVICE_WRITE_FIELDS);
+    const numericErrors = numericFieldErrors(payload, SERVICE_NUMERIC_FIELDS);
+    if (numericErrors.length > 0) {
+      return res.status(400).json({ success: false, message: 'Doğrulama hatası', errors: numericErrors });
+    }
+
+    await service.update(payload);
     const updated = await Service.findByPk(service.id, {
       include: [{ model: ServiceCategory, as: 'category' }],
     });

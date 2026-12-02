@@ -112,6 +112,23 @@ describe('Service & Staff API', () => {
       if (service) await service.destroy();
     });
 
+    // #14 — sayısal olmayan price 500 yerine alan bazlı 400 döner
+    it('returns 400 with a field message for a non-numeric price (#14)', async () => {
+      const res = await supertest(app)
+        .post(`/api/v1/salons/${salon1.id}/services`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          categoryId: data.categories[0].id,
+          name: 'Bad Price Service',
+          price: 'abc',
+          durationMinutes: 30,
+        });
+
+      expect(res).to.have.property('status', 400);
+      expect(res.body.success).to.equal(false);
+      expect(res.body.errors).to.be.an('array').that.includes('Fiyat sayısal olmalıdır');
+    });
+
     it('should return 403 when another owner tries to add service', async () => {
       const salon2 = data.salons.salon2;
       const owner2 = data.users.owner2;
@@ -153,6 +170,24 @@ describe('Service & Staff API', () => {
         .set('Authorization', `Bearer ${owner2Token}`)
         .send({ name: 'Hacked' });
       expect(res).to.have.property('status', 403);
+    });
+
+    it('ignores salonId from the body on service update (#14)', async () => {
+      const service = await Service.findOne({ where: { salonId: salon1.id, isActive: true } });
+      const res = await supertest(app)
+        .patch(`/api/v1/services/${service.id}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ salonId: data.salons.salon2.id, name: 'Salon Pinned Service' });
+
+      expect(res).to.have.property('status', 200);
+      expect(res.body.data.salonId).to.equal(salon1.id);
+
+      const stored = await Service.findByPk(service.id);
+      expect(stored.salonId).to.equal(salon1.id);
+
+      // hedef salonun listesine sızmadı
+      const foreignList = await supertest(app).get(`/api/v1/salons/${data.salons.salon2.id}/services`);
+      expect(foreignList.body.data.map(s => s.id)).to.not.include(service.id);
     });
 
     it('should return 404 for non-existent service', async () => {
@@ -248,6 +283,22 @@ describe('Service & Staff API', () => {
       expect(res.body.data.title).to.equal('Senior Stylist Updated');
       staff.title = 'Kıdemli Kuaför';
       await staff.save();
+    });
+
+    it('ignores salonId from the body on staff update (#14)', async () => {
+      const staff = await Staff.findOne({ where: { salonId: salon1.id, isActive: true } });
+      const token = createToken(owner1);
+      const res = await supertest(app)
+        .patch(`/api/v1/staff/${staff.id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ salonId: data.salons.salon2.id, title: 'Salon Pinned Title' });
+
+      expect(res).to.have.property('status', 200);
+      expect(res.body.data.salonId).to.equal(salon1.id);
+      expect(res.body.data.title).to.equal('Salon Pinned Title');
+
+      const stored = await Staff.findByPk(staff.id);
+      expect(stored.salonId).to.equal(salon1.id);
     });
 
     it('should soft delete staff', async () => {
