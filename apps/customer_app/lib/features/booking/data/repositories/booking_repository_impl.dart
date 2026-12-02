@@ -52,6 +52,9 @@ class BookingRepositoryImpl implements BookingRepository {
         note: note,
       );
       return Right(id);
+    } on MissingAppointmentIdException {
+      // Yanıt zarfında id yok: salon id'sine düşmek yerine açık hata döner (#33).
+      return const Left(ServerFailure('Randevu kaydı doğrulanamadı'));
     } on DioException catch (e) {
       final msg = e.response?.data?['message'];
       return Left(ServerFailure(

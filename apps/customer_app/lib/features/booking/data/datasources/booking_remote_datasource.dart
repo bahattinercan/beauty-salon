@@ -4,6 +4,16 @@ import '../../../../core/network/api_client.dart';
 import '../../domain/entities/booking_slot.dart';
 import '../models/booking_slot_model.dart';
 
+/// API randevu yanıtı `data.id` taşımıyorsa fırlatılır. Id uydurulamaz:
+/// hatırlatıcı bu değerle planlandığı için salon id'sine düşmek yanlış
+/// randevuya (ve iptal edilemeyen bir bildirime) yol açar (#33).
+class MissingAppointmentIdException implements Exception {
+  const MissingAppointmentIdException();
+
+  @override
+  String toString() => 'MissingAppointmentIdException: randevu yanıtında data.id yok';
+}
+
 abstract class BookingRemoteDataSource {
   Future<List<BookingSlot>> getAvailableSlots({
     required String salonId,
@@ -70,6 +80,14 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
     };
     final response =
         await _apiClient.post(ApiConstants.appointments, data: body);
-    return response.data?['id']?.toString() ?? salonId;
+    // Her başarılı yanıt {success, data, timestamp} zarfıyla döner
+    // (apps/api/src/utils/helpers.js successResponse): id zarfın İÇİNDEDİR.
+    final envelope = response.data;
+    final payload = envelope is Map ? envelope['data'] : null;
+    final id = payload is Map ? payload['id']?.toString() : null;
+    if (id == null || id.isEmpty) {
+      throw const MissingAppointmentIdException();
+    }
+    return id;
   }
 }

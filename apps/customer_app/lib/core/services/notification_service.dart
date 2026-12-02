@@ -8,6 +8,10 @@ class NotificationService {
   static const _channelId = 'appointments_reminder';
   static const _channelName = 'Randevu Hatırlatıcısı';
 
+  /// Planlama ve iptal AYNI türetimi kullanmalı: iki farklı id hesabı, iptal
+  /// edilen randevunun hatırlatıcısını silmemek demek (#33).
+  static int reminderIdFor(String appointmentId) => appointmentId.hashCode.abs();
+
   static Future<void> init() async {
     tz.initializeTimeZones();
     tz.setLocalLocation(tz.getLocation('Europe/Istanbul'));
@@ -71,7 +75,7 @@ class NotificationService {
     );
 
     await _plugin.zonedSchedule(
-      appointmentId.hashCode.abs(),
+      reminderIdFor(appointmentId),
       'Randevunuz yaklaşıyor',
       '$salonName — $serviceName randevunuz 1 saat sonra!',
       tz.TZDateTime.from(reminderTime, tz.local),
@@ -83,6 +87,6 @@ class NotificationService {
   }
 
   static Future<void> cancelReminder(String appointmentId) async {
-    await _plugin.cancel(appointmentId.hashCode.abs());
+    await _plugin.cancel(reminderIdFor(appointmentId));
   }
 }
