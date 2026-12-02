@@ -5,8 +5,6 @@ import '../../../../app/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/widgets/state_view.dart';
-import '../../../salon_discovery/domain/entities/salon_filter.dart';
-import '../../../salon_discovery/presentation/providers/salons_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../widgets/favorite_salon_card.dart';
 
@@ -17,8 +15,11 @@ class FavoritesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
     final s = S.of(context);
-    final favoriteIds = ref.watch(favoritesProvider).asData?.value ?? {};
-    final salonsAsync = ref.watch(salonsProvider(const SalonFilter()));
+    // #35 — Liste doğrudan `GET /favorites` yanıtından gelir; genel salon
+    // listesinin ilk sayfasıyla kesişim alınmaz.
+    final salonsAsync = ref.watch(favoriteSalonsProvider);
+    // Kalp ikonlarının iyimser id kümesi: kaldırma/geri alma anında listeyi süzer.
+    final favoriteIds = ref.watch(favoritesProvider).asData?.value;
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -33,11 +34,16 @@ class FavoritesScreen extends ConsumerWidget {
         loading: () => const SkeletonList(count: 4, itemHeight: 140),
         error: (e, _) => ErrorState(
           message: '${s.error}: $e',
-          onRetry: () =>
-              ref.read(salonsProvider(const SalonFilter()).notifier).refresh(),
+          onRetry: () => ref.read(favoriteSalonsProvider.notifier).refresh(),
         ),
         data: (salons) {
-          final favorites = salons.where((salon) => favoriteIds.contains(salon.id)).toList();
+          // İd kümesi henüz gelmediyse ya da hata verdiyse favori salonların
+          // kendisi esas alınır; yüklüyse iyimser kaldırma için süzülür.
+          final favorites = favoriteIds == null
+              ? salons
+              : salons
+                  .where((salon) => favoriteIds.contains(salon.id))
+                  .toList();
 
           if (favorites.isEmpty) {
             return EmptyState(
