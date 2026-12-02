@@ -167,7 +167,8 @@ const changePassword = async (req, res, next) => {
     }
 
     // passwordHash alanına atama yapınca model hook hash'ler
-    await user.update({ passwordHash: newPassword });
+    // #13 — Şifre değişince mevcut refresh token da iptal edilir (logout ile aynı yol).
+    await user.update({ passwordHash: newPassword, refreshToken: null });
 
     // Onay e-postası gönder
     await sendPasswordChangedEmail(user.email, user.fullName);
@@ -229,7 +230,13 @@ const resetPassword = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Hatalı kod' });
     }
 
-    await user.update({ passwordHash: newPassword, passwordResetToken: null, passwordResetTokenExpiry: null });
+    // #13 — Şifre sıfırlanınca eski refresh token da geçersizleşir.
+    await user.update({
+      passwordHash: newPassword,
+      passwordResetToken: null,
+      passwordResetTokenExpiry: null,
+      refreshToken: null,
+    });
 
     successResponse(res, { message: 'Şifre başarıyla sıfırlandı' });
   } catch (error) {

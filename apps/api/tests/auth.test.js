@@ -353,6 +353,54 @@ describe('Auth API', () => {
 
       expect(res.status).to.equal(400);
     });
+
+    // #13 regresyonu: şifre değişince eski refresh token geçersizleşir.
+    it('should revoke the existing refresh token when the password changes', async () => {
+      const user = await User.findOne({ where: { email: 'customer2@test.com' } });
+
+      const loginRes = await supertest(app)
+        .post('/api/v1/auth/login')
+        .send({ email: 'customer2@test.com', password: 'Musteri123!' });
+      expect(loginRes.status).to.equal(200);
+      const oldRefreshToken = loginRes.body.data.refreshToken;
+      const accessToken = loginRes.body.data.accessToken;
+
+      const changeRes = await supertest(app)
+        .post('/api/v1/auth/change-password')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ currentPassword: 'Musteri123!', newPassword: 'Rotated123!' });
+      expect(changeRes.status).to.equal(200);
+      expect(changeRes.body.data.message).to.include('Şifre');
+
+      // Şifre değişiminden önceki token artık kabul edilmemeli
+      const staleRefresh = await supertest(app)
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: oldRefreshToken });
+      expect(staleRefresh.status).to.equal(401);
+
+      await user.reload();
+      expect(user.refreshToken).to.be.null;
+
+      // Yeni şifreyle giriş hâlâ çalışıyor ve yeni token çifti geçerli
+      const reloginRes = await supertest(app)
+        .post('/api/v1/auth/login')
+        .send({ email: 'customer2@test.com', password: 'Rotated123!' });
+      expect(reloginRes.status).to.equal(200);
+
+      const newRefresh = await supertest(app)
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: reloginRes.body.data.refreshToken });
+      expect(newRefresh.status).to.equal(200);
+
+      const protectedRes = await supertest(app)
+        .get('/api/v1/users/me')
+        .set('Authorization', `Bearer ${newRefresh.body.data.accessToken}`);
+      expect(protectedRes.status).to.equal(200);
+
+      // Sonraki testler için şifreyi geri al
+      await user.reload();
+      await user.update({ passwordHash: 'Musteri123!' });
+    });
   });
 
   describe('POST /auth/forgot-password', () => {
@@ -455,6 +503,52 @@ describe('Auth API', () => {
         });
 
       expect(res.status).to.equal(400);
+    });
+
+    // #13 regresyonu: şifre sıfırlanınca eski refresh token geçersizleşir.
+    it('should revoke the existing refresh token when the password is reset', async () => {
+      const user = await User.findOne({ where: { email: 'customer@test.com' } });
+
+      const loginRes = await supertest(app)
+        .post('/api/v1/auth/login')
+        .send({ email: 'customer@test.com', password: 'Musteri123!' });
+      expect(loginRes.status).to.equal(200);
+      const oldRefreshToken = loginRes.body.data.refreshToken;
+
+      await user.update({
+        passwordResetToken: await bcrypt.hash('424242', 10),
+        passwordResetTokenExpiry: new Date(Date.now() + 10 * 60 * 1000),
+      });
+
+      const resetRes = await supertest(app)
+        .post('/api/v1/auth/reset-password')
+        .send({ email: 'customer@test.com', token: '424242', newPassword: 'ResetAfter123!' });
+      expect(resetRes.status).to.equal(200);
+      expect(resetRes.body.data.message).to.include('sıfırlandı');
+
+      // Sıfırlamadan önce alınmış token artık kabul edilmemeli
+      const staleRefresh = await supertest(app)
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: oldRefreshToken });
+      expect(staleRefresh.status).to.equal(401);
+
+      await user.reload();
+      expect(user.refreshToken).to.be.null;
+
+      // Yeni şifreyle giriş ve yeni refresh token çalışıyor
+      const reloginRes = await supertest(app)
+        .post('/api/v1/auth/login')
+        .send({ email: 'customer@test.com', password: 'ResetAfter123!' });
+      expect(reloginRes.status).to.equal(200);
+
+      const newRefresh = await supertest(app)
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: reloginRes.body.data.refreshToken });
+      expect(newRefresh.status).to.equal(200);
+
+      // Sonraki testler için şifreyi geri al
+      await user.reload();
+      await user.update({ passwordHash: 'Musteri123!' });
     });
   });
 });
