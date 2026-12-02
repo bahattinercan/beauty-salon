@@ -22,7 +22,10 @@ const { apiFetchMock, replaceMock, pushMock } = vi.hoisted(() => ({
   pushMock: vi.fn(),
 }));
 
-vi.mock('@/lib/api', () => ({ apiFetch: apiFetchMock, uploadFile: vi.fn() }));
+vi.mock('@/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api')>();
+  return { ...actual, apiFetch: apiFetchMock };
+});
 // Router nesnesi modül kapsamında bir kez üretilir: her render'da yeni nesne
 // dönmek `useEffect([router])` bağımlılığını her render'da değiştirir ve gerçek
 // `next/navigation` davranışından sapar (sonsuz döngü).
@@ -463,12 +466,18 @@ describe('ReviewsPage', () => {
     await waitFor(() => expect(screen.queryByText('Veri alınamadı')).toBeNull());
   });
 
-  test('401 hatasında login sayfasına yönlendirir', async () => {
-    apiFetchMock.mockRejectedValueOnce(new Error('API error 401'));
+  test('401 hatasında hata ekranı basmaz, yönlendirmeyi api katmanı yapar', async () => {
+    // #24: 401 artık ApiError.status ile tanınır; oturumu temizleyip /login'e
+    // yönlendirme `apiFetch` içinde (bu testte mock'lu). Sayfa yalnız susmalı:
+    // ham API mesajını ErrorState'e basmamalı, ikinci bir yönlendirme yapmamalı.
+    const { ApiError } = await import('@/lib/api');
+    apiFetchMock.mockRejectedValueOnce(new ApiError(401, 'Oturum süresi dolmuş'));
     renderPage();
 
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/login'));
+    await waitFor(() => expect(getCalls().length).toBe(1));
     expect(screen.queryByText('Veri alınamadı')).toBeNull();
+    expect(screen.queryByText('Oturum süresi dolmuş')).toBeNull();
+    expect(pushMock).not.toHaveBeenCalledWith('/login');
   });
 
   test('boş sonuç EmptyState basar; filtre etkinken metin değişir', async () => {

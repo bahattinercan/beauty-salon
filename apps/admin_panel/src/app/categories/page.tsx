@@ -16,7 +16,7 @@ import {
   Search,
   Video,
 } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, isUnauthorized } from "@/lib/api";
 import PageHeader from "@/components/shell/PageHeader";
 import Button from "@/components/ui/Button";
 import DataTable, { type Column } from "@/components/ui/DataTable";
@@ -212,17 +212,14 @@ export default function CategoriesPage() {
         setRows(res.data.map(mapCategory));
       } catch (err) {
         if (signal.aborted) return;
-        const message = err instanceof Error ? err.message : t("categories.notice.loadError");
-        if (message.includes("401") || message.includes("403")) {
-          router.push("/login");
-          return;
-        }
-        setError(message);
+        // 401: `apiFetch` oturumu temizleyip /login'e yönlendirdi (#24).
+        if (isUnauthorized(err)) return;
+        setError(err instanceof Error ? err.message : t("categories.notice.loadError"));
       } finally {
         if (!signal.aborted) setLoading(false);
       }
     },
-    [router, t]
+    [t]
   );
 
   useEffect(() => {

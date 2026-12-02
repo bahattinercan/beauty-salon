@@ -19,7 +19,10 @@ const { apiFetchMock, replaceMock, pushMock } = vi.hoisted(() => ({
   pushMock: vi.fn(),
 }));
 
-vi.mock('@/lib/api', () => ({ apiFetch: apiFetchMock, uploadFile: vi.fn() }));
+vi.mock('@/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api')>();
+  return { ...actual, apiFetch: apiFetchMock };
+});
 // Router nesnesi modül kapsamında bir kez üretilir: her render'da yeni nesne
 // dönmek `useEffect([router])` bağımlılığını her render'da değiştirir ve gerçek
 // `next/navigation` davranışından sapar (sonsuz döngü).

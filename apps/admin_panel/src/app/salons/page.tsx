@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Search, SearchX } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, isUnauthorized } from "@/lib/api";
 import PageHeader from "@/components/shell/PageHeader";
 import Button from "@/components/ui/Button";
 import DataTable, { type Column } from "@/components/ui/DataTable";
@@ -225,17 +225,14 @@ export default function SalonsPage() {
       } catch (err) {
         // R3: iptal edilen istek state yazmaz (yavaş cevap yeni filtreyi ezmesin).
         if (signal.aborted) return;
-        const msg = err instanceof Error ? err.message : t("salons.error.load");
-        if (msg.includes("401") || msg.includes("403")) {
-          router.push("/login");
-          return;
-        }
-        setError(msg);
+        // 401: `apiFetch` oturumu temizleyip /login'e yönlendirdi (#24).
+        if (isUnauthorized(err)) return;
+        setError(err instanceof Error ? err.message : t("salons.error.load"));
       } finally {
         if (!signal.aborted) setLoading(false);
       }
     },
-    [router, t]
+    [t]
   );
 
   useEffect(() => {
