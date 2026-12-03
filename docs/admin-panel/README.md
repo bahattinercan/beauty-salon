@@ -12,19 +12,22 @@
 3. [Proje Yapısı](#proje-yapısı)
 4. [Routing](#routing)
 5. [Layout](#layout)
-6. [Tema (Dark Mode)](#tema-dark-mode)
-7. [Admin Endpoint'ler](#admin-endpointler)
-8. [Salon yönetimi](#salon-yönetimi-filtre-çubuğu-ap-007)
-9. [Kategori yönetimi](#kategori-yönetimi-tablo-filtre-çubuğu-ve-medya-ap-009)
-10. [Yorum yönetimi](#yorum-yönetimi-filtre-çubuğu-chipler-ve-kart-işlemleri-ap-010)
-11. [Test kapısı](#test-kapısı)
-12. [Dil sistemi (i18n)](#dil-sistemi-i18n)
+6. [Project structure and routing (English)](#project-structure-and-routing-english)
+7. [Tema (Dark Mode)](#tema-dark-mode)
+8. [Admin Endpoint'ler](#admin-endpointler)
+9. [Salon yönetimi](#salon-yönetimi-filtre-çubuğu-ap-007)
+10. [Kategori yönetimi](#kategori-yönetimi-tablo-filtre-çubuğu-ve-medya-ap-009)
+11. [Yorum yönetimi](#yorum-yönetimi-filtre-çubuğu-chipler-ve-kart-işlemleri-ap-010)
+12. [Test kapısı](#test-kapısı)
+13. [Dil sistemi (i18n)](#dil-sistemi-i18n)
 
 ---
 
 ## Proje Özeti
 
-Admin Panel, salon sahibinin salonunu yönetmek için kullanılır.
+Admin Panel, platform yöneticisinin (ADMIN) tüm kiracıları yönettiği arayüzdür: salonlar,
+kullanıcılar, randevular, yorumlar, kategoriler ve platform ayarları. Salon sahibinin kendi
+salonunu yönettiği arayüz ayrı uygulamadır (`apps/salon_app`).
 
 ---
 
@@ -44,45 +47,80 @@ Admin Panel, salon sahibinin salonunu yönetmek için kullanılır.
 
 ```
 apps/admin_panel/
-├── .next/                    # Next.js build output
-├── public/                    # Static files
 ├── src/
-│   ├── app/
-│   │   ├── layout.tsx         # Root layout with Sidebar
-│   │   ├── globals.css        # Global styles
-│   │   ├── page.tsx           # Main page
-│   │   ├── appointments/page.tsx
-│   │   ├── categories/page.tsx
-│   │   ├── favorites/page.tsx
-│   │   ├── settings/page.tsx
-│   │   └── users/page.tsx
+│   ├── app/                          # Next.js App Router — rota = klasör
+│   │   ├── layout.tsx                # Kök layout: LocaleProvider + ThemeProvider + AppShell
+│   │   ├── globals.css               # Tema tokenları, `dark` variant, badge utility'leri
+│   │   ├── page.tsx                  # "/" → Dashboard
+│   │   ├── login/page.tsx            # Giriş ekranı (kabuk dışı)
+│   │   ├── salons/page.tsx           # Salon listesi + düzenleme diyaloğu
+│   │   ├── appointments/page.tsx     # Randevular
+│   │   ├── users/page.tsx            # Kullanıcılar
+│   │   ├── reviews/page.tsx          # Yorum moderasyonu
+│   │   ├── categories/page.tsx       # Hizmet kategorileri
+│   │   └── settings/page.tsx         # Platform ayarları
 │   ├── components/
-│   │   └── Sidebar.tsx
-│   ├── providers/
-│   │   └── DashboardProvider.tsx
-│   └── ...
+│   │   ├── shell/                    # AppShell, RequireAdmin, SideRail, MobileDrawer,
+│   │   │                             # BottomPillNav, PageHeader
+│   │   ├── ui/                       # Field, Dialog, DataTable, FilterBar, FilterChips,
+│   │   │                             # Pagination, Card, Button, Badge, Tabs, States,
+│   │   │                             # StatCard, SalonCard
+│   │   ├── salons/                   # SalonActions, SalonEditDialog, ImageField,
+│   │   │                             # WorkingHoursEditor
+│   │   ├── categories/               # VideoField
+│   │   ├── reviews/                  # ReviewActions, ReviewDetailDialog, Stars
+│   │   ├── appointments/             # AppointmentActions, AppointmentDetailDialog
+│   │   └── ThemeToggle.tsx           # Tema seçici (ray, giriş ekranı, Ayarlar)
+│   ├── providers/                    # DashboardProvider, LocaleProvider, ThemeProvider
+│   ├── lib/                          # api, nav, session, routeGuard, enums, chartTheme,
+│   │                                 # useDebouncedValue, *Query.ts, i18n/ (messages/*)
+│   └── middleware.ts                 # `admin_session` çerezi kapısı
+├── tests/
+│   ├── lib/                          # node:test paketi (DOM'suz, offline)
+│   └── unit/                         # vitest + jsdom bileşen/sayfa testleri
+├── public/
 ├── eslint.config.mjs
-├── next-env.d.ts
 ├── next.config.ts
 ├── package.json
-└── tsconfig.json
+├── postcss.config.mjs
+├── tsconfig.json
+└── vitest.config.ts
 ```
+
+Kapsam: `src/app` (rotalar), `src/components/{shell,ui,salons,categories,reviews,appointments}`,
+`src/providers` (üç provider), `src/lib` (ağ, oturum, i18n, sorgu yardımcıları) ve `src/middleware.ts`.
+Bu bölümdeki her yol `apps/admin_panel/tests/lib/adminPanelReadme.test.ts` ile denetlenir: README'de
+geçen `src/...` yolları diskte yoksa ya da rota tablosu `src/app` ile uyuşmazsa test kırmızı olur.
 
 ---
 
 ## Routing
 
 ```
-/login                          (public, no scaffold)
-/register                       (public, no scaffold)
-ShellRoute (SalonMainScaffold)
-  /dashboard                    → DashboardScreen
-  /salons                       → SalonsScreen
-  /appointments                 → AppointmentsScreen
-  /users                        → UsersScreen
-  /settings                     → SettingsScreen
-  /reviews                      → ReviewsScreen
+/                    (kabuk içinde: AppShell + RequireAdmin)  → Dashboard
+/login               (kabuk dışı, public)                     → Giriş ekranı
+/salons              → Salon listesi + düzenleme
+/appointments        → Randevular
+/users               → Kullanıcılar
+/reviews             → Yorum moderasyonu
+/categories          → Hizmet kategorileri
+/settings            → Platform ayarları
 ```
+
+| Method | Path | Auth | Açıklama |
+|--------|------|------|----------|
+| GET | `/` | ADMIN | Dashboard: istatistikler, son randevular, yorumlar (`src/app/page.tsx`) |
+| GET | `/login` | public | Giriş ekranı; kabuk çizilmez (`src/app/login/page.tsx`) |
+| GET | `/salons` | ADMIN | Salon listesi + düzenleme diyaloğu |
+| GET | `/appointments` | ADMIN | Tüm randevular |
+| GET | `/users` | ADMIN | Kullanıcılar |
+| GET | `/reviews` | ADMIN | Yorum moderasyonu |
+| GET | `/categories` | ADMIN | Hizmet kategorileri |
+| GET | `/settings` | ADMIN | Platform ayarları |
+
+- Dashboard **`/`** adresindedir; ayrı bir `/dashboard` rotası YOK.
+- `/register` rotası YOK: hesap açma yalnız müşteri uygulamasında olur, panel hesaplarını yönetici açar.
+- `/login` dışındaki her rota `src/middleware.ts` + `RequireAdmin` kapısından geçer (aşağıdaki bölüm).
 
 ### Guard (oturum ve rol kapısı)
 
@@ -103,15 +141,91 @@ Panelde oturum kontrolü TEK yerde durur; sayfalarda kopya kontrol yoktur:
 ## Layout
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│                         Beauty Salon Admin Panel                     │
-├──────────────────────────────────────────────────────────────────────┤
-│  Sidebar (Sidebar)                                                  │
-│  ┌──────────────────────────────────────────────────────────────────┐│
-│  │  Main Content                                                   ││
-│  └──────────────────────────────────────────────────────────────────┘│
-└──────────────────────────────────────────────────────────────────────┘
+Geniş ekran (≥1024px)                 Dar ekran (<1024px)
+┌─────────────┬──────────────────┐    ┌────────────────────────────────┐
+│ SideRail    │ PageHeader       │    │ PageHeader                     │
+│ (sol ray,   ├──────────────────┤    ├────────────────────────────────┤
+│  sticky)    │ Sayfa içeriği    │    │ Sayfa içeriği                  │
+│             │                  │    │                                │
+│ ThemeToggle │                  │    │ BottomPillNav (alt hap)        │
+│ (alt kısım) │                  │    │ MobileDrawer (menü çekmecesi)  │
+└─────────────┴──────────────────┘    └────────────────────────────────┘
 ```
+
+Kabuk `apps/admin_panel/src/components/shell/AppShell.tsx` içinde kurulur: `RequireAdmin` oturumu ve
+rolü doğrular, gezinme `apps/admin_panel/src/lib/nav.ts` içindeki tek `NAV_ITEMS` listesinden üretilir
+(geniş ekranda `SideRail`, dar ekranda `BottomPillNav` + `MobileDrawer`). Üç yüzey de aynı listeyi
+kullandığı için yeni sayfa eklerken tek yer güncellenir.
+
+---
+
+## Project structure and routing (English)
+
+> The rest of this document is Turkish; the structure, routing and shell sections are kept
+> in both languages because they are the ones a new contributor reads first.
+
+```
+apps/admin_panel/
+├── src/
+│   ├── app/                          # Next.js App Router — a folder is a route
+│   │   ├── layout.tsx                # Root layout: LocaleProvider + ThemeProvider + AppShell
+│   │   ├── globals.css               # Theme tokens, `dark` variant, badge utilities
+│   │   ├── page.tsx                  # "/" → dashboard
+│   │   ├── login/page.tsx            # Sign-in screen (outside the shell)
+│   │   ├── salons/page.tsx           # Salon list + edit dialog
+│   │   ├── appointments/page.tsx     # Appointments
+│   │   ├── users/page.tsx            # Users
+│   │   ├── reviews/page.tsx          # Review moderation
+│   │   ├── categories/page.tsx       # Service categories
+│   │   └── settings/page.tsx         # Platform settings
+│   ├── components/
+│   │   ├── shell/                    # AppShell, RequireAdmin, SideRail, MobileDrawer,
+│   │   │                             # BottomPillNav, PageHeader
+│   │   ├── ui/                       # Field, Dialog, DataTable, FilterBar, FilterChips,
+│   │   │                             # Pagination, Card, Button, Badge, Tabs, States,
+│   │   │                             # StatCard, SalonCard
+│   │   ├── salons/                   # SalonActions, SalonEditDialog, ImageField,
+│   │   │                             # WorkingHoursEditor
+│   │   ├── categories/               # VideoField
+│   │   ├── reviews/                  # ReviewActions, ReviewDetailDialog, Stars
+│   │   ├── appointments/             # AppointmentActions, AppointmentDetailDialog
+│   │   └── ThemeToggle.tsx           # Theme switcher (rail, sign-in screen, settings)
+│   ├── providers/                    # DashboardProvider, LocaleProvider, ThemeProvider
+│   ├── lib/                          # api, nav, session, routeGuard, enums, chartTheme,
+│   │                                 # useDebouncedValue, *Query.ts, i18n/ (messages/*)
+│   └── middleware.ts                 # `admin_session` cookie gate
+├── tests/
+│   ├── lib/                          # node:test package (no DOM, offline)
+│   └── unit/                         # vitest + jsdom component/page tests
+├── public/
+├── eslint.config.mjs
+├── next.config.ts
+├── package.json
+├── postcss.config.mjs
+├── tsconfig.json
+└── vitest.config.ts
+```
+
+| Route | Access | Screen | File |
+|---|---|---|---|
+| `/` | ADMIN | Dashboard (stats, latest appointments, reviews) | `src/app/page.tsx` |
+| `/login` | public | Sign-in; the shell is not rendered | `src/app/login/page.tsx` |
+| `/salons` | ADMIN | Salon list + edit dialog | `src/app/salons/page.tsx` |
+| `/appointments` | ADMIN | All appointments | `src/app/appointments/page.tsx` |
+| `/users` | ADMIN | Users | `src/app/users/page.tsx` |
+| `/reviews` | ADMIN | Review moderation | `src/app/reviews/page.tsx` |
+| `/categories` | ADMIN | Service categories | `src/app/categories/page.tsx` |
+| `/settings` | ADMIN | Platform settings | `src/app/settings/page.tsx` |
+
+- The dashboard is **`/`**; there is no `/dashboard` route.
+- There is no `/register` route: accounts are created in the customer app, admin accounts by an admin.
+- Every route except `/login` is gated by `src/middleware.ts` (cookie) and `RequireAdmin` (live role
+  check through `GET /users/me`).
+
+The shell lives in `apps/admin_panel/src/components/shell/AppShell.tsx`: `RequireAdmin` verifies the
+session and the ADMIN role, and navigation is generated from the single `NAV_ITEMS` list in
+`apps/admin_panel/src/lib/nav.ts` — `SideRail` on wide screens, `BottomPillNav` + `MobileDrawer` on
+small ones.
 
 ---
 
@@ -183,7 +297,7 @@ Kontrast matrisi: `node scripts/wcag_tokens.js --scope admin --strict` (çıkı�
 | `src/lib/chartTheme.ts` | Recharts için tema farkındalı renkler |
 | `src/app/layout.tsx` | FOUC önleyen inline script + `suppressHydrationWarning` |
 
-Tema seçici: **Sidebar alt kısmı**, **Ayarlar › Görünüm** ve **giriş ekranı**.
+Tema seçici: **sol ray (`SideRail`) alt kısmı**, **Ayarlar › Görünüm** ve **giriş ekranı** (`apps/admin_panel/src/components/ThemeToggle.tsx`; etiketler `shell.theme.*` anahtarlarından).
 
 ### Yeni badge eklerken
 
