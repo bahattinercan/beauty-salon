@@ -1,34 +1,49 @@
-# 06 — İş kuralları (kodda doğrulanmış)
+# 06 — Business rules (verified against the code)
 
-## Randevu oluşturma (`appointment.controller.js → create`)
+Every claim below names the file and line that implements it. When a rule was fixed by a
+closed record in [`11-known-issues.md`](11-known-issues.md), the record number is cited so the
+old behaviour cannot be reintroduced.
 
-Sıra önemli — kontroller bu sırayla çalışır:
+## Appointment creation (`src/controllers/appointment.controller.js → create`, line 69)
 
-1. **Hizmet:** `Service.findByPk(serviceId)` var ve `isActive` olmalı → yoksa 404 `Hizmet bulunamadı`
-2. **Geçmiş tarih:** `date < bugün` → 400 `Geçmiş bir tarihe randevu alınamaz`
-3. **endTime:** `startTime + service.durationMinutes` → `HH:MM` olarak hesaplanır (istemci vermez)
-4. **Salon:** `isActive && isVerified` olmalı → yoksa 404 `Salon bulunamadı veya aktif değil`
-5. **Çalışma saatleri:** `workingHours[dayOfWeek]` içinde `open ≤ start` ve `start + duration ≤ close` → aksi 400. Gün tanımı yoksa kontrol **atlanır** (kapalı güne randevu alınabilir).
-6. **Çalışan:**
-   - `StaffService` üzerinden bu hizmeti sunan, **bu salona ait** aktif çalışanlar aday listesi olur (`fullName ASC`).
-   - `staffId` verilirse adaylar arasında olmalı → yoksa 400 `Bu çalışan seçilen hizmeti sunmuyor`
-   - `staffId` verilmezse ("herhangi bir çalışan") ilk boş aday atanır; hiç boş yoksa 409 `Bu hizmeti sunan hiçbir çalışan seçilen saatte boş değil`
-7. **Çakışma:** aynı çalışan için `PENDING`/`CONFIRMED` randevu aralığı kesişimi → 409
-8. **Oluşturma:** `status = PENDING`, 201
+Order matters — the checks run in this sequence:
 
-> `serviceId`'nin `salonId` ile uyumu doğrulanmaz: başka bir salona ait hizmet, bu salonun çalışanına bağlanmışsa kabul edilir.
+1. **Services:** `serviceIds` (multiple) or `serviceId` (single, legacy) are resolved and loaded
+   with `Service.findAll`; every service must exist and be `isActive` → otherwise 404 `Hizmet bulunamadı`.
+   At most 5 services per appointment.
+2. **Past date:** `date < today` → 400 `Geçmiş bir tarihe randevu alınamaz`.
+3. **endTime:** computed as `startTime + Σ durationMinutes` and returned as `HH:MM` (the client never sends it).
+4. **Salon:** must be `isActive && isVerified` → otherwise 404 `Salon bulunamadı veya aktif değil`.
+5. **Salon coherence:** every selected service must belong to the appointment's salon → 400
+   `Seçilen hizmetlerden biri bu salona ait değil` (`appointment.controller.js:120`, record #7); a provided
+   `staffId` must belong to that salon → 400 `Seçilen çalışan bu salona ait değil`
+   (`appointment.controller.js:125`, record #7).
+6. **Working hours:** `workingHours[dayOfWeek]` must exist and satisfy `open ≤ start` and
+   `start + Σ duration ≤ close`; a missing day definition is a **closed day** and is rejected with
+   400 `Salon seçilen gün kapalı, randevu alınamaz` (`appointment.controller.js:131`, record #9).
+7. **Staff:**
+   - The candidate pool is `staffServingAllServices()` (`appointment.controller.js:46`): active staff of
+     that salon who offer **all** selected services (`fullName ASC`).
+   - A provided `staffId` must be in the pool → otherwise 400 `Bu çalışan seçilen hizmetlerin tamamını sunmuyor`.
+   - Without `staffId` ("any staff") the first free candidate is assigned; if none is free → 409
+     `Seçilen hizmetlerin tamamını sunan hiçbir çalışan bu saatte boş değil`.
+8. **Conflict:** an overlapping `PENDING`/`CONFIRMED` appointment for the same staff → 409.
+9. **Creation:** `status = PENDING`, 201.
 
-## Slot üretimi (`getAvailableSlots`)
+## Slot generation (`getAvailableSlots`, line 222)
 
-- Salonun o günkü `open`–`close` aralığında **30 dk** aralıklarla slot üretilir
-- `min + durationMinutes <= close` koşulunu sağlayan slotlar listelenir
-- `PENDING`/`CONFIRMED` randevularla kesişenler `available: false`
-- Gün kapalıysa veya `open` yoksa `[]`
-- Yanıt: `[{ "time": "09:00", "available": true }, ...]`
-- `staffId` opsiyonel değildir ama doğrulanır; `staffId` verilmezse `where: { staffId: undefined }` → Sequelize bu filtreyi yok sayar ve **tüm çalışanların** randevuları dikkate alınır.
-- Route'ta `authenticate` **yoktur** → public.
+- Slots are generated every **30 min** between the salon's `open` and `close` for that day.
+- Only slots satisfying `min + Σ durationMinutes ≤ close` are listed.
+- Slots overlapping `PENDING`/`CONFIRMED` appointments are returned with `available: false`.
+- A closed day, or a day without `open`, returns `[]`.
+- Response: `[{ "time": "09:00", "available": true }, ...]`.
+- `staffId` is optional but validated: the pool is the capable-staff set from
+  `staffServingAllServices()` (`appointment.controller.js:262`) — staff who offer every selected
+  service. Without `staffId` the whole pool is considered; if the pool is empty the response is `[]`.
+  This is **not** "all staff of the salon" (record #8).
+- The route has **no** `authenticate` → public.
 
-## Durum geçişleri
+## Status transitions
 
 ```
 PENDING   → CONFIRMED | CANCELLED
@@ -36,28 +51,32 @@ CONFIRMED → COMPLETED | CANCELLED | NO_SHOW
 COMPLETED / CANCELLED / NO_SHOW → terminal (400 "Bu randevu üzerinde işlem yapılamaz")
 ```
 
-- `COMPLETED` yalnız `date + endTime` geçmişse yapılabilir → aksi 400
-- Durum değişikliği SALON_OWNER (sahiplik) veya ADMIN yapabilir
-- İptal (`/cancel`) müşteri içindir: randevu ona ait olmalı ve `PENDING`/`CONFIRMED` olmalı; `reason` opsiyonel → `cancellation_reason`
+- `COMPLETED` is only allowed once `date + endTime` has passed → otherwise 400.
+- Status changes require SALON_OWNER (ownership) or ADMIN.
+- Cancel (`/cancel`) is for the customer: the appointment must be theirs and be `PENDING`/`CONFIRMED`;
+  `reason` is optional and stored as `cancellationReason`.
 
-## Yorum ve puanlama
+## Reviews and rating
 
-Koşullar: randevu var (404), `COMPLETED` (400), randevu yorumcuya ait (403), randevuya yorum yok (400).
+Conditions: the appointment exists (404), is `COMPLETED` (400), belongs to the reviewer (403), and
+has no review yet (400).
 
-Yorum ve salon puanı **aynı transaction** içinde yazılır:
+Review and salon rating are written in the **same transaction** (`review.controller.js:28`):
 
 ```
-ratingAvg  = round(AVG(visible ratings) * 10) / 10
+ratingAvg   = round(AVG(visible ratings) * 10) / 10
 reviewCount = COUNT(visible ratings)
 ```
 
-Yalnız `isVisible = true` yorumlar puanı etkiler. Admin görünürlüğü kapatınca puan **yeniden hesaplanmaz** — `ratingAvg` eski değerinde kalır.
+Only `isVisible = true` reviews count. Hiding or showing a review from the admin panel
+**recomputes** the rating inside the same transaction (`review.controller.js:155-180`, record #10), and
+`DELETE /admin/reviews/:id` recomputes it as well (`admin.controller.js → deleteReview`).
 
-Yanıt: `customer` (`id, fullName, avatarUrl`) ile birlikte döner.
+Response: returned together with `customer` (`id, fullName, avatarUrl`).
 
-## Soft delete politikası
+## Delete policy
 
-| Varlık | Silme |
+| Entity | Delete |
 |---|---|
 | Salon | `isActive = false` |
 | Staff | `isActive = false` |
@@ -65,37 +84,60 @@ Yanıt: `customer` (`id, fullName, avatarUrl`) ile birlikte döner.
 | Product | `isActive = false` |
 | Category | **Hard delete** (`destroy()`) |
 | Notification | Hard delete |
-| Review | Silinmez; `isVisible` toggle |
+| Review | Admin `DELETE /admin/reviews/:id` removes the row and recomputes the rating; `PATCH /reviews/:id/toggle-visibility` only flips `isVisible` |
 
-Liste endpoint'leri yalnız `isActive = true` kayıtları döner; detay endpoint'leri (`/services/:id`, `/products/:id`) soft-deleted kaydı da döner.
+List endpoints return only `isActive = true` rows; the detail endpoints (`/services/:id`,
+`/products/:id`) return soft-deleted rows too.
 
-## Sahiplik kuralları
+## Ownership rules
 
-| Kaynak | Kontrol |
+| Resource | Check |
 |---|---|
-| Salon | `ownerId === req.user.id` (PATCH/DELETE'te ADMIN de geçerli) |
-| Staff / Service / Product | `salon.ownerId === req.user.id` (ADMIN **değil**) |
-| Appointment status | `salon.ownerId === req.user.id` veya ADMIN |
+| Salon | `ownerId === req.user.id` (ADMIN also passes for PATCH/DELETE) |
+| Staff / Service / Product | `salon.ownerId === req.user.id` (ADMIN does **not** pass) |
+| Appointment status | `salon.ownerId === req.user.id` or ADMIN |
 | Appointment cancel | `customerId === req.user.id` |
 | Review reply | `salon.ownerId === req.user.id` |
 | Notification | `user_id === req.user.id` |
-| Salon listesi (`/appointments/salon/:id`) | **kontrol yok** — her SALON_OWNER her salonu okur |
+| Salon appointment list (`/appointments/salon/:salonId`) | SALON_OWNER only for own salon, ADMIN for any salon; a foreign salon returns 403 `Bu salonun randevularını görüntüleme yetkiniz yok` (`appointment.controller.js:345`, record #1) |
 
-## Near-by (yakındaki salonlar)
+## Malformed path parameters
 
-- Bounding box: `radius / 111.32` derece
-- Haversine (R = 6371 km), 2 ondalık yuvarlama
-- Yalnız `isActive && isVerified`
-- Sonuç mesafeye göre sıralı, sonra sayfalı
+Every router with a `uuid` path parameter registers `applyUuidParams(router, { ... })`
+(`src/validators/uuid.validator.js`). A non-UUID `:id` / `:salonId` / `:staffId` answers
+**404 with the resource message** (`Hizmet bulunamadı`, `Ürün bulunamadı`, …) before the controller
+runs, so a malformed id can no longer reach a Postgres `uuid` column and surface as 500. As a
+second line of defence `errorHandler.js` maps Postgres data-exception codes (`22P02`, `22007`,
+`22008`, `22003`) to 400 instead of 500 (record #16).
 
-## Sayfalama
+## Near-by (salons near a point)
 
-`paginate(page, limit)`: `page ≥ 1`, `limit` 1–100 (default 20). `nearby` sayfalama bellekte (`slice`) yapılır.
+- Bounding box: `radius / 111.32` degrees.
+- Haversine (R = 6371 km), rounded to 2 decimals.
+- Only `isActive && isVerified`.
+- Results sorted by distance, then paginated in memory (`slice`).
 
-## OTP kuralları
+## Pagination
 
-- 6 haneli `crypto.randomInt(100000, 999999)`
-- bcrypt(10) ile hash'lenir, DB'de hash saklanır
-- 10 dakika geçerli; süresi dolunca alanlar temizlenir
-- E-posta/telefon değişikliğinde mevcut değerle aynıysa 400
-- Kullanıcı e-posta değişikliğinde yeni adresin başka kullanıcıda olup olmadığı kontrol edilir → 409
+`src/utils/pagination.js` is the single source (record #17):
+
+- `parsePagination(page, limit)`: `page ≥ 1` (default **1**), `limit` 1–100 (default **20**),
+  `limit` is capped at 100 and `offset` is derived. A non-numeric value falls back to the default,
+  so `NaN` never reaches a Sequelize query.
+- `paginationRules` + the `validate` middleware make `GET /appointments/my`,
+  `GET /appointments/salon/:salonId`, `GET /reviews/my` and `GET /reviews/salon/:salonId` answer
+  **400** with a field message for `?page=abc` / `?limit=abc`.
+- The same validators reject a non-enum `?status`, and a `date`/`from`/`to` that is not
+  `YYYY-MM-DD`; `from`/`to` must be sent together and `to >= from`.
+- `GET /appointments/my`, `GET /appointments/salon/:salonId` and `GET /reviews/my` return the list
+  in `data` and counts in `meta` (`total`, `page`, `limit`, `totalPages`); `GET /reviews/salon/:salonId`
+  keeps its nested `data.data` + `data.meta` envelope.
+- `nearby` paginates in memory.
+
+## OTP rules
+
+- 6-digit `crypto.randomInt(100000, 999999)`.
+- Hashed with bcrypt(10); only the hash is stored.
+- Valid for 10 minutes; expired values are cleared.
+- Changing e-mail/phone to the current value → 400.
+- On e-mail change the new address must not belong to another user → 409.
