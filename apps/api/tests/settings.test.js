@@ -131,5 +131,114 @@ describe('Settings API', () => {
         .set('Authorization', `Bearer ${adminToken}`);
       expect(again.body.data.language).to.equal('en');
     });
+  // #44 — geçersiz değer yazılmaz: 400 + alan adı, kayıtlı değer değişmez.
+  describe('PUT /settings — doğrulama (#44)', () => {
+    const expectRejected = async (payload, field) => {
+      const before = await request
+        .get('/api/v1/settings')
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      const res = await request
+        .put('/api/v1/settings')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(payload);
+
+      expect(res.status).to.equal(400);
+      expect(res.body.success).to.equal(false);
+      expect(res.body.errors).to.be.an('array');
+      expect(res.body.errors.map((e) => e.field)).to.include(field);
+
+      const after = await request
+        .get('/api/v1/settings')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(after.body.data).to.deep.equal(before.body.data);
+      return res;
+    };
+
+    it('maxLoginAttempts sayı değilse 400 döner, NaN/null yazılmaz', async () => {
+      await expectRejected({ maxLoginAttempts: null }, 'maxLoginAttempts');
+      await expectRejected({ maxLoginAttempts: 'beş' }, 'maxLoginAttempts');
+      await expectRejected({ maxLoginAttempts: 2.5 }, 'maxLoginAttempts');
+    });
+
+    it('maxLoginAttempts aralığı 1-10: 0 ve 11 reddedilir', async () => {
+      await expectRejected({ maxLoginAttempts: 0 }, 'maxLoginAttempts');
+      await expectRejected({ maxLoginAttempts: 11 }, 'maxLoginAttempts');
+      await expectRejected({ maxLoginAttempts: -3 }, 'maxLoginAttempts');
+    });
+
+    it('maxLoginAttempts sınır değerleri (1 ve 10) kabul edilir', async () => {
+      for (const value of [1, 10]) {
+        const res = await request
+          .put('/api/v1/settings')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ maxLoginAttempts: value });
+
+        expect(res.status).to.equal(200);
+        expect(res.body.data.maxLoginAttempts).to.equal(value);
+      }
+    });
+
+    it('boş veya çok uzun platformName reddedilir', async () => {
+      await expectRejected({ platformName: '   ' }, 'platformName');
+      await expectRejected({ platformName: 'a'.repeat(101) }, 'platformName');
+    });
+
+    it('geçersiz iletişim e-postası reddedilir, geçerlisi kabul edilir', async () => {
+      await expectRejected({ contactEmail: 'destek@' }, 'contactEmail');
+      await expectRejected({ contactEmail: '' }, 'contactEmail');
+
+      const ok = await request
+        .put('/api/v1/settings')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ contactEmail: 'destek@beautysalon.com' });
+      expect(ok.status).to.equal(200);
+      expect(ok.body.data.contactEmail).to.equal('destek@beautysalon.com');
+    });
+
+    it('destek telefonu: biçimsiz değer reddedilir, boş değer kabul edilir', async () => {
+      await expectRejected({ supportPhone: 'telefon yok' }, 'supportPhone');
+
+      const ok = await request
+        .put('/api/v1/settings')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ supportPhone: '' });
+      expect(ok.status).to.equal(200);
+      expect(ok.body.data.supportPhone).to.equal('');
+    });
+
+    it('tokenDuration yalnız izinli seçeneklerden biri olabilir', async () => {
+      await expectRejected({ tokenDuration: '45' }, 'tokenDuration');
+
+      const ok = await request
+        .put('/api/v1/settings')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ tokenDuration: '60' });
+      expect(ok.status).to.equal(200);
+      expect(ok.body.data.tokenDuration).to.equal('60');
+    });
+
+    it('boolean alanlara boolean olmayan değer yazılamaz', async () => {
+      await expectRejected({ maintenanceModeEnabled: 'evet' }, 'maintenanceModeEnabled');
+    });
+
+    it('birden çok geçersiz alan tek yanıtta alan adlarıyla döner', async () => {
+      const res = await request
+        .put('/api/v1/settings')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ platformName: '', contactEmail: 'yok', maxLoginAttempts: 99 });
+
+      expect(res.status).to.equal(400);
+      expect(res.body.errors.map((e) => e.field)).to.include.members([
+        'platformName',
+        'contactEmail',
+        'maxLoginAttempts',
+      ]);
+      expect(res.body.errors.every((e) => typeof e.message === 'string' && e.message.length > 0)).to.equal(
+        true
+      );
+    });
+  });
+
   });
 });

@@ -249,9 +249,10 @@ describe('Ayarlar — yükleme kapısı (#27)', () => {
     await screen.findByText('Sunucuya ulaşılamadı');
     await user.click(screen.getByRole('button', { name: 'Yeniden dene' }));
 
-    const platformInput = (await screen.findByLabelText('Platform adı')) as HTMLInputElement;
+    // Zorunlu alanların etiketi " *" taşır (#31/#44): etiket regex ile aranır.
+    const platformInput = (await screen.findByLabelText(/Platform adı/)) as HTMLInputElement;
     expect(platformInput.value).toBe('Gerçek Platform');
-    expect((screen.getByLabelText('Maksimum giriş denemesi') as HTMLInputElement).value).toBe('9');
+    expect((screen.getByLabelText(/Maksimum giriş denemesi/) as HTMLInputElement).value).toBe('9');
     expect(screen.getByRole('button', { name: 'Ayarları kaydet' })).toBeTruthy();
     expect(screen.queryByText('Sunucuya ulaşılamadı')).toBeNull();
   });
@@ -271,5 +272,129 @@ describe('Ayarlar — yükleme kapısı (#27)', () => {
 
     expect(await screen.findByText('maxLoginAttempts 1 ile 10 arasında olmalı')).toBeTruthy();
     expect(screen.queryByText('Ayarlar kaydedilirken bir hata oluştu.')).toBeNull();
+  });
+});
+
+/* ---------------- #44: doğrulama — geçersiz form PUT atmaz ---------------- */
+
+describe('Ayarlar — kaydetme doğrulaması (#44)', () => {
+  const putCalls = () =>
+    apiFetchMock.mock.calls.filter(
+      ([, options]) => (options as RequestInit | undefined)?.method === 'PUT'
+    );
+
+  test('boş platform adı: PUT atılmaz, alan hatası kontrole bağlanır', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    await renderReadyPage('tr');
+
+    const name = screen.getByLabelText(/Platform adı/) as HTMLInputElement;
+    await user.clear(name);
+    await user.click(screen.getByRole('button', { name: 'Ayarları kaydet' }));
+
+    expect(await screen.findByText('Platform adı zorunludur')).toBeTruthy();
+    expect(putCalls()).toHaveLength(0);
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(name.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Platform adı zorunludur'
+    );
+    // Odak ilk hatalı alana gider: kullanıcı hatayı hemen görür.
+    expect(document.activeElement).toBe(name);
+  });
+
+  test('geçersiz e-posta: PUT atılmaz, alan hatası gösterilir', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    await renderReadyPage('tr');
+
+    const email = screen.getByLabelText(/İletişim e-postası/) as HTMLInputElement;
+    await user.clear(email);
+    await user.type(email, 'destek@');
+    await user.click(screen.getByRole('button', { name: 'Ayarları kaydet' }));
+
+    expect(await screen.findByText('Geçerli bir e-posta adresi giriniz')).toBeTruthy();
+    expect(putCalls()).toHaveLength(0);
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  test('boşaltılan giriş denemesi: PUT atılmaz, NaN/null gönderilmez', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    await renderReadyPage('tr');
+
+    const attempts = screen.getByLabelText(/Maksimum giriş denemesi/) as HTMLInputElement;
+    await user.clear(attempts);
+    await user.click(screen.getByRole('button', { name: 'Ayarları kaydet' }));
+
+    expect(await screen.findByText('Maksimum giriş denemesi zorunludur')).toBeTruthy();
+    expect(putCalls()).toHaveLength(0);
+  });
+
+  test('aralık dışı giriş denemesi (11) reddedilir', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    await renderReadyPage('tr');
+
+    const attempts = screen.getByLabelText(/Maksimum giriş denemesi/) as HTMLInputElement;
+    await user.clear(attempts);
+    await user.type(attempts, '11');
+    await user.click(screen.getByRole('button', { name: 'Ayarları kaydet' }));
+
+    expect(
+      await screen.findByText('Maksimum giriş denemesi 1-10 arasında bir tam sayı olmalıdır')
+    ).toBeTruthy();
+    expect(putCalls()).toHaveLength(0);
+  });
+
+  test('biçimsiz destek telefonu reddedilir, boş bırakılabilir', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    await renderReadyPage('tr');
+
+    const phone = screen.getByLabelText(/Destek telefonu/) as HTMLInputElement;
+    await user.clear(phone);
+    await user.type(phone, 'telefon yok');
+    await user.click(screen.getByRole('button', { name: 'Ayarları kaydet' }));
+
+    expect(await screen.findByText(/Geçerli bir telefon numarası giriniz/)).toBeTruthy();
+    expect(putCalls()).toHaveLength(0);
+
+    // Boş telefon geçerlidir (varsayılan ayar '').
+    await user.clear(phone);
+    await user.click(screen.getByRole('button', { name: 'Ayarları kaydet' }));
+    await waitFor(() => expect(putCalls()).toHaveLength(1));
+    expect(lastPutBody().supportPhone).toBe('');
+  });
+
+  test('geçerli değerler (1-10 sınırı dahil) sayı olarak kaydedilir', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    await renderReadyPage('tr');
+
+    const attempts = screen.getByLabelText(/Maksimum giriş denemesi/) as HTMLInputElement;
+    await user.clear(attempts);
+    await user.type(attempts, '10');
+    await user.click(screen.getByRole('button', { name: 'Ayarları kaydet' }));
+
+    await waitFor(() => expect(putCalls()).toHaveLength(1));
+    const body = lastPutBody();
+    expect(body.maxLoginAttempts).toBe(10);
+    expect(typeof body.maxLoginAttempts).toBe('number');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  test('alanı düzeltmek o alanın hatasını temizler', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    await renderReadyPage('tr');
+
+    const name = screen.getByLabelText(/Platform adı/) as HTMLInputElement;
+    await user.clear(name);
+    await user.click(screen.getByRole('button', { name: 'Ayarları kaydet' }));
+    expect(await screen.findByText('Platform adı zorunludur')).toBeTruthy();
+
+    await user.type(name, 'Yeni Platform');
+    await waitFor(() => expect(screen.queryByText('Platform adı zorunludur')).toBeNull());
+    expect(name.getAttribute('aria-invalid')).toBeNull();
   });
 });

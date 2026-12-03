@@ -13,6 +13,16 @@ export const tr = {
   saved: 'Ayarlar başarıyla kaydedildi.',
   saveFailed: 'Ayarlar kaydedilirken bir hata oluştu.',
   loadFailed: 'Ayarlar yüklenemedi',
+  /** #44 — kaydetmeden önceki alan doğrulaması (API aynı kuralları uygular). */
+  validation: {
+    platformNameRequired: 'Platform adı zorunludur',
+    platformNameLength: 'Platform adı {min}-{max} karakter olmalıdır',
+    contactEmailRequired: 'İletişim e-postası zorunludur',
+    contactEmailInvalid: 'Geçerli bir e-posta adresi giriniz',
+    supportPhoneInvalid: 'Geçerli bir telefon numarası giriniz (ör. +90 555 123 45 67)',
+    maxLoginAttemptsRequired: 'Maksimum giriş denemesi zorunludur',
+    maxLoginAttemptsRange: 'Maksimum giriş denemesi {min}-{max} arasında bir tam sayı olmalıdır',
+  },
   sections: {
     appearance: 'Görünüm',
     appearanceDescription:
@@ -39,6 +49,7 @@ export const tr = {
     languageTr: 'Türkçe',
     languageEn: 'English',
     maxLoginAttempts: 'Maksimum giriş denemesi',
+    maxLoginAttemptsHint: '1-10 arası bir tam sayı.',
     tokenDuration: 'Token süresi (dakika)',
     tokenDurationOption: '{value} dakika',
     // Çoğul (AP-011 K4): `count` yalnız varyantı seçer, sayıyı `{value}` basar
@@ -67,6 +78,15 @@ export const en: typeof tr = {
   saved: 'Settings saved successfully.',
   saveFailed: 'An error occurred while saving settings.',
   loadFailed: 'Settings could not be loaded',
+  validation: {
+    platformNameRequired: 'Platform name is required',
+    platformNameLength: 'Platform name must be {min}-{max} characters',
+    contactEmailRequired: 'Contact email is required',
+    contactEmailInvalid: 'Enter a valid e-mail address',
+    supportPhoneInvalid: 'Enter a valid phone number (e.g. +90 555 123 45 67)',
+    maxLoginAttemptsRequired: 'Maximum login attempts is required',
+    maxLoginAttemptsRange: 'Maximum login attempts must be a whole number between {min} and {max}',
+  },
   sections: {
     appearance: 'Appearance',
     appearanceDescription:
@@ -93,6 +113,7 @@ export const en: typeof tr = {
     languageTr: 'Turkish',
     languageEn: 'English',
     maxLoginAttempts: 'Maximum login attempts',
+    maxLoginAttemptsHint: 'A whole number between 1 and 10.',
     tokenDuration: 'Token lifetime (minutes)',
     tokenDurationOption: '{value} minutes',
     tokenDurationOption_one: '{value} minute',

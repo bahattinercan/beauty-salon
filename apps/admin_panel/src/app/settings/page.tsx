@@ -21,6 +21,32 @@ import { LOCALE_STORAGE_KEY, parseLocaleMode, type LocaleMode } from '@/lib/i18n
  */
 type LoadState = 'loading' | 'ready' | 'error';
 
+/**
+ * #44 — kaydetmeden önce doğrulanan alanlar. Panel kuralları API ile aynıdır:
+ * `maxLoginAttempts` **1-10** arası tam sayı (bkz. apps/api settings.controller).
+ *
+ * Aralık neden dar: 0 girişi kilitler, çok büyük değer brute-force limitini
+ * etkisiz kılar; kayıtlı varsayılan 5 ve bugüne kadarki değerler 1-10 aralığında.
+ */
+type SettingsField = 'platformName' | 'contactEmail' | 'supportPhone' | 'maxLoginAttempts';
+type SettingsErrors = Partial<Record<SettingsField, string>>;
+
+const MAX_LOGIN_ATTEMPTS_MIN = 1;
+const MAX_LOGIN_ATTEMPTS_MAX = 10;
+const PLATFORM_NAME_MIN = 2;
+const PLATFORM_NAME_MAX = 100;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// '+90 555 123 45 67', '+902161234567', '0212 000 00 00'
+const PHONE_PATTERN = /^\+?[0-9][0-9\s()-]{5,19}$/;
+
+/** Alan id'leri `Field htmlFor` ile aynı: hata varsa ilk hatalı alana odaklanılır. */
+const FIELD_IDS: Record<SettingsField, string> = {
+  platformName: 'platform-name',
+  contactEmail: 'contact-email',
+  supportPhone: 'support-phone',
+  maxLoginAttempts: 'max-attempts',
+};
+
 /** Dil kartındaki üç seçenek; etiket aktif dile göre `t()` ile basılır. */
 const LANGUAGE_OPTIONS: { value: LocaleMode; labelKey: string }[] = [
   { value: 'system', labelKey: 'settings.fields.languageSystem' },
@@ -78,8 +104,9 @@ export default function SettingsPage() {
   const [contactEmail, setContactEmail] = useState('');
   const [supportPhone, setSupportPhone] = useState('');
 
-  // Güvenlik
-  const [maxLoginAttempts, setMaxLoginAttempts] = useState(5);
+  // Güvenlik — giriş denemesi limiti METİN olarak tutulur: `Number('')` NaN
+  // üretip gövdede `null`a dönüşüyordu (#44).
+  const [maxLoginAttempts, setMaxLoginAttempts] = useState('5');
   const [tokenDuration, setTokenDuration] = useState('30');
   const [rateLimitingEnabled, setRateLimitingEnabled] = useState(true);
 
@@ -94,6 +121,8 @@ export default function SettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [loadError, setLoadError] = useState<string | null>(null);
+  // #44 — alan hataları: geçersizken PUT hiç atılmaz.
+  const [errors, setErrors] = useState<SettingsErrors>({});
   // Metin anahtar olarak tutulur: dil değişince bildirim de çevrilir.
   const [saveMessage, setSaveMessage] = useState<{
     type: 'success' | 'error';
@@ -112,7 +141,7 @@ export default function SettingsPage() {
       setPlatformName(String(data.platformName ?? 'Beauty Salon'));
       setContactEmail(String(data.contactEmail ?? ''));
       setSupportPhone(String(data.supportPhone ?? ''));
-      setMaxLoginAttempts(Number(data.maxLoginAttempts ?? 5));
+      setMaxLoginAttempts(String(data.maxLoginAttempts ?? 5));
       setTokenDuration(String(data.tokenDuration ?? '30'));
       setRateLimitingEnabled(Boolean(data.rateLimitingEnabled ?? true));
       setEmailNotificationsEnabled(Boolean(data.emailNotificationsEnabled ?? true));
@@ -145,19 +174,82 @@ export default function SettingsPage() {
     void loadSettings();
   };
 
+  /** Alanı düzenlerken yalnız o alanın hatasını temizler (diğerleri kalır). */
+  const clearError = (field: SettingsField) => {
+    setErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  /** #44 — istemci doğrulaması; API aynı kuralları 400 ile uygular. */
+  const validate = (): SettingsErrors => {
+    const next: SettingsErrors = {};
+
+    const name = platformName.trim();
+    if (!name) {
+      next.platformName = t('settings.validation.platformNameRequired');
+    } else if (name.length < PLATFORM_NAME_MIN || name.length > PLATFORM_NAME_MAX) {
+      next.platformName = t('settings.validation.platformNameLength', {
+        min: PLATFORM_NAME_MIN,
+        max: PLATFORM_NAME_MAX,
+      });
+    }
+
+    const email = contactEmail.trim();
+    if (!email) {
+      next.contactEmail = t('settings.validation.contactEmailRequired');
+    } else if (!EMAIL_PATTERN.test(email)) {
+      next.contactEmail = t('settings.validation.contactEmailInvalid');
+    }
+
+    const phone = supportPhone.trim();
+    if (phone && !PHONE_PATTERN.test(phone)) {
+      next.supportPhone = t('settings.validation.supportPhoneInvalid');
+    }
+
+    const attempts = maxLoginAttempts.trim();
+    if (!attempts) {
+      next.maxLoginAttempts = t('settings.validation.maxLoginAttemptsRequired');
+    } else if (!/^\d+$/.test(attempts) ||
+      Number(attempts) < MAX_LOGIN_ATTEMPTS_MIN ||
+      Number(attempts) > MAX_LOGIN_ATTEMPTS_MAX) {
+      next.maxLoginAttempts = t('settings.validation.maxLoginAttemptsRange', {
+        min: MAX_LOGIN_ATTEMPTS_MIN,
+        max: MAX_LOGIN_ATTEMPTS_MAX,
+      });
+    }
+
+    return next;
+  };
+
   const handleSave = async () => {
     // Form yüklenmeden kaydetmek yok: varsayılanlar canlı ayarların üzerine yazılırdı.
     if (loadState !== 'ready') return;
+
+    const nextErrors = validate();
+    setErrors(nextErrors);
+    const firstInvalid = (Object.keys(FIELD_IDS) as SettingsField[]).find(
+      (field) => nextErrors[field]
+    );
+    if (firstInvalid) {
+      // #44 — geçersiz form istek ATMAZ; hata alanın altında zaten görünür.
+      setSaveMessage(null);
+      document.getElementById(FIELD_IDS[firstInvalid])?.focus();
+      return;
+    }
 
     setIsSaving(true);
     try {
       await apiFetch('/settings', {
         method: 'PUT',
         body: JSON.stringify({
-          platformName,
-          contactEmail,
-          supportPhone,
-          maxLoginAttempts: Number(maxLoginAttempts),
+          platformName: platformName.trim(),
+          contactEmail: contactEmail.trim(),
+          supportPhone: supportPhone.trim(),
+          maxLoginAttempts: Number(maxLoginAttempts.trim()),
           tokenDuration,
           rateLimitingEnabled,
           emailNotificationsEnabled,
@@ -267,27 +359,50 @@ export default function SettingsPage() {
           <CardHeader title={t('settings.sections.general')} />
           <CardBody>
             <div className="space-y-4">
-              <Field label={t('settings.fields.platformName')} htmlFor="platform-name">
+              <Field
+                label={t('settings.fields.platformName')}
+                htmlFor="platform-name"
+                required
+                error={errors.platformName}
+              >
                 <Input
                   id="platform-name"
                   value={platformName}
-                  onChange={(e) => setPlatformName(e.target.value)}
+                  onChange={(e) => {
+                    setPlatformName(e.target.value);
+                    clearError('platformName');
+                  }}
                 />
               </Field>
-              <Field label={t('settings.fields.contactEmail')} htmlFor="contact-email">
+              <Field
+                label={t('settings.fields.contactEmail')}
+                htmlFor="contact-email"
+                required
+                error={errors.contactEmail}
+              >
                 <Input
                   id="contact-email"
                   type="email"
                   value={contactEmail}
-                  onChange={(e) => setContactEmail(e.target.value)}
+                  onChange={(e) => {
+                    setContactEmail(e.target.value);
+                    clearError('contactEmail');
+                  }}
                   placeholder={t('settings.fields.contactEmailPlaceholder')}
                 />
               </Field>
-              <Field label={t('settings.fields.supportPhone')} htmlFor="support-phone">
+              <Field
+                label={t('settings.fields.supportPhone')}
+                htmlFor="support-phone"
+                error={errors.supportPhone}
+              >
                 <Input
                   id="support-phone"
                   value={supportPhone}
-                  onChange={(e) => setSupportPhone(e.target.value)}
+                  onChange={(e) => {
+                    setSupportPhone(e.target.value);
+                    clearError('supportPhone');
+                  }}
                   placeholder={t('settings.fields.supportPhonePlaceholder')}
                 />
               </Field>
@@ -299,13 +414,24 @@ export default function SettingsPage() {
           <CardHeader title={t('settings.sections.security')} />
           <CardBody>
             <div className="space-y-4">
-              <Field label={t('settings.fields.maxLoginAttempts')} htmlFor="max-attempts">
+              <Field
+                label={t('settings.fields.maxLoginAttempts')}
+                htmlFor="max-attempts"
+                required
+                hint={t('settings.fields.maxLoginAttemptsHint')}
+                error={errors.maxLoginAttempts}
+              >
                 <Input
                   id="max-attempts"
                   type="number"
-                  min={1}
+                  min={MAX_LOGIN_ATTEMPTS_MIN}
+                  max={MAX_LOGIN_ATTEMPTS_MAX}
+                  step={1}
                   value={maxLoginAttempts}
-                  onChange={(e) => setMaxLoginAttempts(Number(e.target.value))}
+                  onChange={(e) => {
+                    setMaxLoginAttempts(e.target.value);
+                    clearError('maxLoginAttempts');
+                  }}
                 />
               </Field>
               <Field label={t('settings.fields.tokenDuration')} htmlFor="token-duration">
