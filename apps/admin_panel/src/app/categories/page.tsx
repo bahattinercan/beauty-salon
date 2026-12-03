@@ -176,6 +176,11 @@ export default function CategoriesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<CategoryFormData>(EMPTY_FORM);
 
+  // #43 — silme onayı: tarayıcı `confirm()` yerine paylaşılan `Dialog` + canlı bölge.
+  const [confirmTarget, setConfirmTarget] = useState<CategoryListRow | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+
   /**
    * İlk açılış: durum URL'den okunur (deep-link), sayfa boyutu tercihi
    * localStorage'dan gelir — URL'de açık `limit` varsa o kazanır. `salons/page.tsx`
@@ -359,16 +364,29 @@ export default function CategoriesPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm(t("categories.confirm.delete"))) return;
+  const handleDelete = async (category: CategoryListRow) => {
     try {
-      setError(null);
-      await apiFetch(`/categories/${id}`, { method: "DELETE" });
-      setRows((prev) => prev.filter((row) => row.id !== id));
+      setDeletingId(category.id);
+      setNotice(null);
+      await apiFetch(`/categories/${category.id}`, { method: "DELETE" });
+      setRows((prev) => prev.filter((row) => row.id !== category.id));
+      setConfirmTarget(null);
+      setNotice({
+        kind: "success",
+        text: t("categories.notice.deleteSuccess", { name: category.name }),
+      });
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t("categories.notice.deleteError"));
+      setNotice({
+        kind: "error",
+        text: err instanceof Error ? err.message : t("categories.notice.deleteError"),
+      });
+    } finally {
+      setDeletingId(null);
     }
   };
+
+  // Diyalog kapanışları sabit referans: `Dialog` effect'i `onClose` kimliğine bağlı.
+  const closeConfirm = useCallback(() => setConfirmTarget(null), []);
 
   const rowActions = (category: CategoryListRow) => (
     // `align: "right"` yalnızca metni hizalar; flex içerik justify-end olmadan
@@ -378,13 +396,20 @@ export default function CategoriesPage() {
         <Edit2 className="h-4 w-4" aria-hidden />
         {t("categories.actions.edit")}
       </Button>
+      {/* #43 — silme tek tıkla gitmez: onay diyaloğu açar. */}
       <Button
         variant="danger"
         size="icon-sm"
-        onClick={() => void handleDelete(category.id)}
+        onClick={() => setConfirmTarget(category)}
+        disabled={deletingId === category.id}
         aria-label={t("categories.actions.delete")}
+        aria-haspopup="dialog"
       >
-        <Trash2 className="h-4 w-4" aria-hidden />
+        {deletingId === category.id ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+        ) : (
+          <Trash2 className="h-4 w-4" aria-hidden />
+        )}
       </Button>
     </div>
   );
@@ -544,13 +569,20 @@ export default function CategoriesPage() {
                     <Edit2 className="h-4 w-4" aria-hidden />
                     {t("categories.actions.edit")}
                   </Button>
+                  {/* #43 — silme tek tıkla gitmez: onay diyaloğu açar. */}
                   <Button
                     variant="danger"
                     size="icon-sm"
-                    onClick={() => void handleDelete(category.id)}
+                    onClick={() => setConfirmTarget(category)}
+                    disabled={deletingId === category.id}
                     aria-label={t("categories.actions.delete")}
+                    aria-haspopup="dialog"
                   >
-                    <Trash2 className="h-4 w-4" aria-hidden />
+                    {deletingId === category.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                    ) : (
+                      <Trash2 className="h-4 w-4" aria-hidden />
+                    )}
                   </Button>
                 </div>
               </div>
@@ -687,6 +719,21 @@ export default function CategoriesPage() {
           onClearAll={clearFilters}
         />
       </div>
+
+      {/* #43 — canlı bölge her zaman DOM'da: silme sonucu tarayıcı modalı yerine buradan duyurulur. */}
+      <p
+        role="status"
+        aria-live="polite"
+        className={
+          notice
+            ? notice.kind === "error"
+              ? "mb-3 text-sm text-error"
+              : "mb-3 text-sm text-fg-muted"
+            : "sr-only"
+        }
+      >
+        {notice?.text ?? ""}
+      </p>
 
       {error ? (
         <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />
@@ -838,6 +885,39 @@ export default function CategoriesPage() {
             onChange={(videoUrl) => setFormData({ ...formData, videoUrl })}
           />
         </form>
+      </Dialog>
+
+      {/* #43 — kategori silme onayı: `DELETE /categories/:id` yalnız buradan gider. */}
+      <Dialog
+        open={confirmTarget !== null}
+        onClose={closeConfirm}
+        title={t("categories.delete.title")}
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" size="sm" onClick={closeConfirm} disabled={deletingId !== null}>
+              {t("categories.delete.cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              disabled={deletingId !== null}
+              onClick={() => {
+                if (confirmTarget) void handleDelete(confirmTarget);
+              }}
+            >
+              {deletingId !== null ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : null}
+              {t("categories.delete.confirm")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-fg-muted">
+          <span className="font-semibold text-fg">{confirmTarget?.name}</span>{" "}
+          {t("categories.confirm.delete")}
+        </p>
       </Dialog>
     </>
   );

@@ -105,10 +105,16 @@ export const tr = {
   confirm: {
     delete: 'Bu kategoriyi silmek istediğinize emin misiniz?',
   },
+  delete: {
+    title: 'Kategoriyi sil',
+    confirm: 'Sil',
+    cancel: 'Vazgeç',
+  },
   notice: {
     loadError: 'Kategoriler yüklenemedi',
     saveError: 'Kategori kaydedilemedi',
     deleteError: 'Kategori silinemedi',
+    deleteSuccess: '{name} silindi',
   },
   videoField: {
     hint: 'MP4, WebM, OGG veya MOV — en fazla 50 MB',
@@ -219,10 +225,16 @@ export const en: typeof tr = {
   confirm: {
     delete: 'Are you sure you want to delete this category?',
   },
+  delete: {
+    title: 'Delete category',
+    confirm: 'Delete',
+    cancel: 'Cancel',
+  },
   notice: {
     loadError: 'Categories could not be loaded',
     saveError: 'Category could not be saved',
     deleteError: 'Category could not be deleted',
+    deleteSuccess: '{name} was deleted',
   },
   videoField: {
     hint: 'MP4, WebM, OGG or MOV — up to 50 MB',
