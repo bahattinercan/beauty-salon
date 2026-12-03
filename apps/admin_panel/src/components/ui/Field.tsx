@@ -1,7 +1,60 @@
 'use client';
 
+import { cloneElement, createContext, isValidElement, useContext, useId } from 'react';
 import { cx } from '@/lib/cx';
 import type { LucideIcon } from 'lucide-react';
+
+/**
+ * #31 — `Field` hata ve ipucu metnini kontrole bağlar: id üretimi, `role="alert"`,
+ * `aria-describedby`, `aria-invalid` ve `aria-required` TEK yerde kurulur.
+ *
+ * İki tüketim yolu var:
+ * 1. Tek elemanlı çocuk (`<Field htmlFor="x"><Input /></Field>`) → `Field` çocuğu
+ *    klonlayıp bağı kendisi kurar; sayfa çağrısında ek wiring YOK.
+ * 2. Bileşik çocuk (VideoField / ImageField gibi kendi durum satırını çizen
+ *    alanlar) → `useFieldControl()` ile aynı bağı devralır.
+ */
+export type FieldControlProps = {
+  id?: string;
+  'aria-describedby'?: string;
+  'aria-invalid'?: true;
+  'aria-required'?: true;
+};
+
+const FieldContext = createContext<{ control: FieldControlProps } | null>(null);
+
+/** `Field` dışında da güvenli: bağ yoksa boş nesne döner (tek başına render patlamaz). */
+export function useFieldControl(extraDescribedBy?: string): FieldControlProps {
+  const control = useContext(FieldContext)?.control ?? {};
+  const describedBy = joinIds(extraDescribedBy, control['aria-describedby']);
+  return describedBy ? { ...control, 'aria-describedby': describedBy } : control;
+}
+
+/** "a b" + "b c" → "a b c": çağıranın kendi id'si ezilmez, tekrar da yazılmaz. */
+function joinIds(...values: unknown[]): string | undefined {
+  const ids = values
+    .flatMap((value) => String(value ?? '').split(/\s+/))
+    .map((id) => id.trim())
+    .filter(Boolean);
+  const unique = ids.filter((id, index) => ids.indexOf(id) === index);
+  return unique.length ? unique.join(' ') : undefined;
+}
+
+/**
+ * Bileşik alanların (VideoField / ImageField) gizli dosya girdisi: `Field` bağını
+ * devralır, çağıran `aria-*` yazmaz. `statusId` alanın kendi durum satırıdır.
+ */
+export function FieldFileInput({
+  statusId,
+  ref,
+  ...rest
+}: React.InputHTMLAttributes<HTMLInputElement> & {
+  statusId?: string;
+  ref?: React.Ref<HTMLInputElement>;
+}) {
+  const control = useFieldControl(statusId);
+  return <input {...control} {...rest} ref={ref} />;
+}
 
 /** Etiket + açıklama + hata; tüm formların tek ölçüsü. */
 export function Field({
@@ -21,17 +74,60 @@ export function Field({
   className?: string;
   children: React.ReactNode;
 }) {
+  // `htmlFor` verilmese de kontrol ile etiket eşleşsin diye kararlı bir id üretilir.
+  // Çocuğun kendi id'si varsa etiket ona bağlanır (yoksa `htmlFor` boşa düşerdi).
+  const autoId = useId();
+  const childId =
+    isValidElement<Record<string, unknown>>(children) &&
+    typeof children.props.id === 'string' &&
+    children.props.id
+      ? (children.props.id as string)
+      : undefined;
+  const controlId = childId ?? htmlFor ?? autoId;
+  const errorId = `${controlId}-error`;
+  const hintId = `${controlId}-hint`;
+  const invalid = Boolean(error);
+
+  const control: FieldControlProps = {
+    id: controlId,
+    'aria-describedby': invalid ? errorId : hint ? hintId : undefined,
+    ...(invalid ? { 'aria-invalid': true as const } : {}),
+    ...(required ? { 'aria-required': true as const } : {}),
+  };
+
+  // Tek elemanlı çocuk: bağ klonlanarak kurulur (çağıran sayfa hiçbir şey yazmaz).
+  const content =
+    isValidElement<Record<string, unknown>>(children) && !Array.isArray(children)
+      ? cloneElement(children, {
+          ...control,
+          id: (typeof children.props.id === 'string' && children.props.id) || control.id,
+          'aria-describedby': joinIds(
+            children.props['aria-describedby'],
+            control['aria-describedby']
+          ),
+          'aria-invalid': invalid ? true : children.props['aria-invalid'],
+        })
+      : children;
+
   return (
     <div className={cx('space-y-1.5', className)}>
-      <label htmlFor={htmlFor} className="block text-sm font-semibold text-fg">
+      <label htmlFor={controlId} className="block text-sm font-semibold text-fg">
         {label}
-        {required ? <span className="ml-1 text-error">*</span> : null}
+        {required ? (
+          <span className="ml-1 text-error" aria-hidden>
+            *
+          </span>
+        ) : null}
       </label>
-      {children}
+      <FieldContext.Provider value={{ control }}>{content}</FieldContext.Provider>
       {error ? (
-        <p className="text-sm text-error">{error}</p>
+        <p id={errorId} role="alert" className="text-sm text-error">
+          {error}
+        </p>
       ) : hint ? (
-        <p className="text-sm text-fg-muted">{hint}</p>
+        <p id={hintId} className="text-sm text-fg-muted">
+          {hint}
+        </p>
       ) : null}
     </div>
   );

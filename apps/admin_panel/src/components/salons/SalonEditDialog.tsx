@@ -281,7 +281,6 @@ export default function SalonEditDialog({
             <Input
               id="salon-edit-name"
               value={form.name}
-              aria-invalid={Boolean(errors.name)}
               onChange={(e) => patch({ name: e.target.value })}
             />
           </Field>
@@ -297,7 +296,6 @@ export default function SalonEditDialog({
                 id="salon-edit-phone"
                 inputMode="tel"
                 value={form.phone}
-                aria-invalid={Boolean(errors.phone)}
                 onChange={(e) => patch({ phone: e.target.value })}
               />
             </Field>
@@ -309,7 +307,6 @@ export default function SalonEditDialog({
               <Textarea
                 id="salon-edit-description"
                 value={form.description}
-                aria-invalid={Boolean(errors.description)}
                 onChange={(e) => patch({ description: e.target.value })}
               />
             </Field>
@@ -329,7 +326,6 @@ export default function SalonEditDialog({
             <Input
               id="salon-edit-address"
               value={form.address}
-              aria-invalid={Boolean(errors.address)}
               onChange={(e) => patch({ address: e.target.value })}
             />
           </Field>
@@ -343,7 +339,6 @@ export default function SalonEditDialog({
               <Input
                 id="salon-edit-city"
                 value={form.city}
-                aria-invalid={Boolean(errors.city)}
                 onChange={(e) => patch({ city: e.target.value })}
               />
             </Field>
@@ -356,7 +351,6 @@ export default function SalonEditDialog({
               <Input
                 id="salon-edit-district"
                 value={form.district}
-                aria-invalid={Boolean(errors.district)}
                 onChange={(e) => patch({ district: e.target.value })}
               />
             </Field>
@@ -377,7 +371,6 @@ export default function SalonEditDialog({
                 id="salon-edit-latitude"
                 inputMode="decimal"
                 value={form.latitude}
-                aria-invalid={Boolean(errors.latitude)}
                 onChange={(e) => patch({ latitude: e.target.value })}
               />
             </Field>
@@ -390,7 +383,6 @@ export default function SalonEditDialog({
                 id="salon-edit-longitude"
                 inputMode="decimal"
                 value={form.longitude}
-                aria-invalid={Boolean(errors.longitude)}
                 onChange={(e) => patch({ longitude: e.target.value })}
               />
             </Field>

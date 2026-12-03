@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { Trash2, Upload, VideoOff } from 'lucide-react';
-import { Field, Input } from '@/components/ui/Field';
+import { Field, FieldFileInput, Input } from '@/components/ui/Field';
 import Button from '@/components/ui/Button';
 import { uploadFile } from '@/lib/api';
 import { useI18n } from '@/providers/LocaleProvider';
@@ -91,7 +91,7 @@ export default function VideoField({
   }
 
   return (
-    <Field label={label} htmlFor={id} className={className}>
+    <Field label={label} htmlFor={id} className={className} error={error}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-field border border-border bg-surface-variant">
           {value ? (
@@ -112,14 +112,14 @@ export default function VideoField({
           )}
         </div>
 
-        <input
+        {/* #31 — gizli dosya girdisi `Field` bağını devralır; burada aria-* yok. */}
+        <FieldFileInput
+          statusId={`${id}-durum`}
           ref={inputRef}
-          id={id}
           type="file"
           accept={ACCEPT}
           className="sr-only"
           disabled={busy}
-          aria-describedby={`${id}-durum`}
           onChange={(e) => void handleFiles(e.target.files)}
         />
         <Button
@@ -173,11 +173,6 @@ export default function VideoField({
       >
         {busy ? t('categories.videoField.uploading') : hintText}
       </span>
-      {error ? (
-        <p role="alert" className="text-sm text-error">
-          {error}
-        </p>
-      ) : null}
     </Field>
   );
 }

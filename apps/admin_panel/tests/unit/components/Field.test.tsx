@@ -26,15 +26,15 @@ describe('Field', () => {
     expect((input as HTMLInputElement).value).toBe('Güzellik');
   });
 
-  test('required verildiğinde yıldız işareti erişilebilir ada eklenir', () => {
+  test('required verildiğinde yıldız işareti görsel kalır, kontrol aria-required alır', () => {
     render(
       <Field label="Telefon" htmlFor="tel" required>
         <Input id="tel" />
       </Field>
     );
     expect(screen.getByText('*')).toBeTruthy();
-    // Erişilebilir ad yıldızı da içerir; kontrol hâlâ bulunabilir olmalı.
-    expect(screen.getByLabelText(/Telefon/)).toBeTruthy();
+    // Yıldız dekoratif (aria-hidden): anlamı `aria-required` taşır (#31).
+    expect(screen.getByLabelText(/Telefon/).getAttribute('aria-required')).toBe('true');
   });
 
   test('hint hata yokken görünür, hata varken yerini hataya bırakır', () => {
