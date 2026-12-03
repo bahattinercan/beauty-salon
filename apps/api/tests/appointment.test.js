@@ -1272,4 +1272,116 @@ describe('Appointment API', () => {
       expect(res.body.message).to.equal('Salon bulunamadı');
     });
   });
+
+  describe('POST /appointments — salon adına müşteri (#2)', () => {
+    const tomorrowStr = () => {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      return d.toISOString().split('T')[0];
+    };
+
+    it('salon sahibi, salonun mevcut müşterisi adına randevu oluşturur', async () => {
+      const res = await supertest(app)
+        .post('/api/v1/appointments')
+        .set('Authorization', `Bearer ${createToken(owner1)}`)
+        .send({
+          salonId: salon1.id,
+          staffId: staff1.id,
+          serviceId: service1.id,
+          customerId: customer.id,
+          date: tomorrowStr(),
+          startTime: '16:00',
+          note: 'Telefonla alındı',
+        });
+
+      expect(res.status, JSON.stringify(res.body)).to.equal(201);
+      expect(res.body.data).to.have.property('customerId', customer.id);
+      expect(res.body.data).to.not.have.property('customerId', owner1.id);
+    });
+
+    it('salonda geçmişi olmayan kullanıcı için 400 döner (kendine randevuya düşmez)', async () => {
+      const res = await supertest(app)
+        .post('/api/v1/appointments')
+        .set('Authorization', `Bearer ${createToken(owner1)}`)
+        .send({
+          salonId: salon1.id,
+          staffId: staff1.id,
+          serviceId: service1.id,
+          customerId: owner2.id,
+          date: tomorrowStr(),
+          startTime: '16:00',
+        });
+
+      expect(res.status).to.equal(400);
+      expect(res.body).to.have.property('success', false);
+      expect(res.body.message).to.include('randevu geçmişi');
+    });
+
+    it('başka salonun sahibi kendi salonunda olmayan müşteri adına randevu açamaz', async () => {
+      const res = await supertest(app)
+        .post('/api/v1/appointments')
+        .set('Authorization', `Bearer ${createToken(owner1)}`)
+        .send({
+          salonId: salon2.id,
+          serviceId: data.services.service4.id,
+          customerId: customer.id,
+          date: tomorrowStr(),
+          startTime: '16:00',
+        });
+
+      expect(res.status).to.equal(403);
+      expect(res.body).to.have.property('success', false);
+      expect(res.body.message).to.include('kendi salonunuz');
+    });
+
+    it('müşteri rolündeki kullanıcı customerId gönderirse 403 döner', async () => {
+      const res = await supertest(app)
+        .post('/api/v1/appointments')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({
+          salonId: salon1.id,
+          staffId: staff1.id,
+          serviceId: service1.id,
+          customerId: customer2.id,
+          date: tomorrowStr(),
+          startTime: '16:00',
+        });
+
+      expect(res.status).to.equal(403);
+      expect(res.body).to.have.property('success', false);
+      expect(res.body.message).to.include('salon sahibi');
+    });
+
+    it('customerId gönderilmezse davranış değişmez: kayıt isteği yapanın olur', async () => {
+      const res = await supertest(app)
+        .post('/api/v1/appointments')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({
+          salonId: salon1.id,
+          staffId: staff2.id,
+          serviceId: data.services.service2.id,
+          date: tomorrowStr(),
+          startTime: '16:00',
+        });
+
+      expect(res.status, JSON.stringify(res.body)).to.equal(201);
+      expect(res.body.data).to.have.property('customerId', customer.id);
+    });
+
+    it('geçersiz customerId biçimi 400 doğrulama hatası döner', async () => {
+      const res = await supertest(app)
+        .post('/api/v1/appointments')
+        .set('Authorization', `Bearer ${createToken(owner1)}`)
+        .send({
+          salonId: salon1.id,
+          serviceId: service1.id,
+          customerId: 'not-a-uuid',
+          date: tomorrowStr(),
+          startTime: '16:00',
+        });
+
+      expect(res.status).to.equal(400);
+      expect(res.body.errors.join(' ')).to.include('müşteri ID');
+    });
+  });
 });

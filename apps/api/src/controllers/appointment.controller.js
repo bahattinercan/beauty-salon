@@ -112,6 +112,37 @@ const create = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Salon bulunamadı veya aktif değil' });
     }
 
+    // #2 — salon adına randevu: `customerId` yalnızca salon sahibinin KENDİ salonu
+    // için ve yalnızca o salonda randevu geçmişi olan bir müşteri için kullanılır.
+    // Geçersiz müşteri kendi kendine randevuya düşmez: sessiz geri dönüş yok.
+    // `customerId` yoksa davranış eskisi gibi kalır (customerId = req.user.id).
+    const requestedCustomerId = req.body.customerId || null;
+    if (requestedCustomerId) {
+      if (req.user.role !== 'SALON_OWNER') {
+        return res.status(403).json({
+          success: false,
+          message: 'Yalnızca salon sahibi müşteri adına randevu oluşturabilir',
+        });
+      }
+      if (salon.ownerId !== req.user.id) {
+        return res.status(403).json({
+          success: false,
+          message: 'Yalnızca kendi salonunuz adına randevu oluşturabilirsiniz',
+        });
+      }
+      const knownCustomer = await Appointment.findOne({
+        where: { salonId: salon.id, customerId: requestedCustomerId },
+        attributes: ['id'],
+      });
+      if (!knownCustomer) {
+        return res.status(400).json({
+          success: false,
+          message: 'Seçilen müşterinin bu salonda randevu geçmişi yok',
+        });
+      }
+    }
+    const bookedCustomerId = requestedCustomerId || req.user.id;
+
     const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     const dayOfWeek = dayNames[new Date(date).getDay()];
     const daySchedule = salon.workingHours?.[dayOfWeek];
@@ -185,7 +216,7 @@ const create = async (req, res, next) => {
     // 6. Randevu + hizmet satırları tek transaction'da
     const appointmentId = await sequelize.transaction(async (transaction) => {
       const appointment = await Appointment.create({
-        customerId: req.user.id,
+        customerId: bookedCustomerId,
         salonId,
         staffId: resolvedStaffId,
         serviceId: services[0].id,
@@ -214,7 +245,8 @@ const create = async (req, res, next) => {
     const result = await Appointment.findByPk(appointmentId, { include: appointmentIncludes() });
 
     // #4 — yeni randevu olayı: salon sahibine tek bildirim yazılır.
-    const customer = await User.findByPk(req.user.id, { attributes: ['fullName'] });
+    // Ad, randevunun müşterisinden gelir (salon adına kayıtta müşteri, sahip değil).
+    const customer = await User.findByPk(bookedCustomerId, { attributes: ['fullName'] });
     const customerName = customer ? customer.fullName : '';
     await notifySalonOwner({
       salon,

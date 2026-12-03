@@ -39,6 +39,9 @@ const createAppointmentValidator = [
   body('salonId').isUUID().withMessage('Geçerli bir salon ID giriniz'),
   // staffId opsiyonel: verilmezse salon, hizmetlerin tamamını sunan boş bir çalışanı atar
   body('staffId').optional().isUUID().withMessage('Geçerli bir çalışan ID giriniz'),
+  // #2 — salon adına randevu: opsiyonel. Verilirse yalnız salon sahibi tarafından
+  // ve o salonda randevu geçmişi olan bir müşteri için kabul edilir (handler kontrolü).
+  body('customerId').optional().isUUID().withMessage('Geçerli bir müşteri ID giriniz'),
   ...bodyServiceSelection,
   body('date').matches(/^\d{4}-\d{2}-\d{2}$/).withMessage('Tarih YYYY-MM-DD formatında olmalıdır'),
   body('startTime').matches(/^\d{2}:\d{2}$/).withMessage('Saat HH:MM formatında olmalıdır'),
