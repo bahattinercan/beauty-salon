@@ -31,11 +31,18 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(storageChannel, (call) async {
       final args = call.arguments is Map ? call.arguments as Map : const {};
+      final key = args['key']?.toString();
       switch (call.method) {
         case 'read':
-          return storage[args['key']?.toString()];
+          return storage[key];
         case 'containsKey':
-          return storage.containsKey(args['key']?.toString());
+          return storage.containsKey(key);
+        case 'write':
+          storage[key!] = args['value']?.toString() ?? '';
+          return null;
+        case 'delete':
+          storage.remove(key);
+          return null;
         case 'deleteAll':
           storage.clear();
           return null;
@@ -101,6 +108,35 @@ void main() {
       expect(after.value!.isLoggedIn, isFalse);
       expect(after.value!.salonOwnerId, isNull);
       expect(storage, isEmpty);
+    });
+
+    test('çıkış yalnız oturum bilgilerini siler, dil ve tema tercihleri kalır',
+        () async {
+      // #8: kalıcı kullanıcı tercihleri çıkıştan sonra da yaşamalı.
+      storage['app_locale'] = 'en';
+      storage['app_theme'] = 'dark';
+
+      final api = FakeApi(
+        responses: {
+          '/auth/logout': {'success': true},
+        },
+      );
+      final container = containerWith(api);
+
+      final initial = await container.read(authProvider.future);
+      expect(initial.isLoggedIn, isTrue);
+
+      await container.read(authProvider.notifier).logout();
+
+      expect(storage.containsKey('access_token'), isFalse);
+      expect(storage.containsKey('refresh_token'), isFalse);
+      expect(storage.containsKey('user_id'), isFalse);
+      expect(storage.containsKey('user_name'), isFalse);
+      expect(storage['app_locale'], 'en');
+      expect(storage['app_theme'], 'dark');
+
+      final after = container.read(authProvider);
+      expect(after.value!.isLoggedIn, isFalse);
     });
   });
 }

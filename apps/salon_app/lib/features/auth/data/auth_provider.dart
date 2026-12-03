@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/network/api_provider.dart';
+import '../../../core/network/session_credentials.dart';
 
 class AuthState {
   final bool isLoggedIn;
@@ -96,7 +97,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     } catch (_) {
       // bilinçli olarak yutuluyor — çıkış her koşulda tamamlanmalı
     }
-    await _storage.deleteAll();
+    await SessionCredentials.clear(_storage);
     state = const AsyncData(AuthState.initial());
   }
 
