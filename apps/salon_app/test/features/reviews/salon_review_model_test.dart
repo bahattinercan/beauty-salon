@@ -23,7 +23,9 @@ void main() {
     test('nested nulllar crash etmez, defaultlar kullanılır', () {
       final r = SalonReview.fromJson({'id': 'rv2'});
 
-      expect(r.customerName, 'Müşteri');
+      // #21 — model yerelleştirme yapmaz: ad yoksa boş döner, "Müşteri"
+      // cümlesini sunum katmanı (`S.customerFallback`) kurar.
+      expect(r.customerName, '');
       expect(r.rating, 0.0);
       expect(r.comment, isNull);
       expect(r.replyText, isNull);

@@ -34,7 +34,7 @@ class DashboardAppointment {
       id: j['id']?.toString() ?? '',
       startTime: j['startTime']?.toString() ?? '',
       endTime: j['endTime']?.toString() ?? '',
-      customerName: j['customer']?['fullName']?.toString() ?? 'Müşteri',
+      customerName: j['customer']?['fullName']?.toString() ?? '',
       customerPhone: j['customer']?['phone']?.toString(),
       serviceName: servicesLabelFromJson(j),
       staffName: j['staff']?['fullName']?.toString(),

@@ -36,7 +36,7 @@ class SalonAppointment {
         startTime: j['startTime']?.toString() ?? '',
         endTime: j['endTime']?.toString() ?? '',
         status: j['status']?.toString() ?? 'PENDING',
-        customerName: j['customer']?['fullName']?.toString() ?? 'Müşteri',
+        customerName: j['customer']?['fullName']?.toString() ?? '',
         customerPhone: j['customer']?['phone']?.toString(),
         // Çoklu hizmette "A + B", eski kayıtta ana hizmet adı
         serviceName: servicesLabelFromJson(j),

@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/router.dart';
 import 'app/theme/app_theme.dart';
+import 'core/l10n/app_strings.dart';
 import 'core/l10n/locale_provider.dart';
 import 'core/theme/theme_provider.dart';
 
@@ -29,7 +30,8 @@ class SalonApp extends ConsumerWidget {
     ));
 
     return MaterialApp.router(
-      title: 'Salon Yönetimi',
+      // #21 — başlık sabit Türkçe metin değil, aktif dile göre.
+      onGenerateTitle: (context) => S.of(context).appTitle,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,

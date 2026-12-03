@@ -29,7 +29,9 @@ void main() {
       final a = SalonAppointment.fromJson({'id': 'a2'});
 
       expect(a.status, 'PENDING');
-      expect(a.customerName, 'Müşteri');
+      // #21 — model yerelleştirme yapmaz: ad yoksa boş döner, "Müşteri"
+      // cümlesini sunum katmanı (`S.customerFallback`) kurar.
+      expect(a.customerName, '');
       expect(a.servicePrice, 0.0);
       expect(a.serviceName, '');
       expect(a.customerPhone, isNull);

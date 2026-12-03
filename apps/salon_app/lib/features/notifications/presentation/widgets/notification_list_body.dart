@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/widgets/state_view.dart';
 import '../../domain/entities/notification_page.dart';
 import 'notification_card.dart';
@@ -20,14 +21,15 @@ class NotificationListBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final s = S.of(context);
 
     if (page.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.only(top: 64),
+      return Padding(
+        padding: const EdgeInsets.only(top: 64),
         child: EmptyState(
           icon: Icons.notifications_none,
-          message: 'Henüz bildiriminiz yok',
-          subMessage: 'Randevu ve yorum hareketleri burada görünecek.',
+          message: s.notificationsEmpty,
+          subMessage: s.notificationsEmptySub,
         ),
       );
     }
@@ -46,7 +48,7 @@ class NotificationListBody extends StatelessWidget {
             padding: const EdgeInsets.only(top: 4),
             child: TextButton(
               onPressed: onLoadMore,
-              child: Text('Daha fazla göster (${page.total - page.items.length})'),
+              child: Text(s.loadMoreWithCount(page.total - page.items.length)),
             ),
           ),
       ],

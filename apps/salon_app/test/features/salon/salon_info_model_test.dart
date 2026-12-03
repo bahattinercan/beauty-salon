@@ -61,9 +61,14 @@ void main() {
       expect(json['isClosed'], false);
     });
 
-    test('kapalı gün displayTimeRange "Kapalı" döner', () {
+    test('kapalı gün displayTimeRange null döner (#21: metin sunumda)', () {
       const day = WorkingDay(open: '09:00', close: '18:00', isClosed: true);
-      expect(day.displayTimeRange, 'Kapalı');
+      expect(day.displayTimeRange, isNull);
+    });
+
+    test('açık gün saat aralığını döner', () {
+      const day = WorkingDay(open: '09:00', close: '18:00', isClosed: false);
+      expect(day.displayTimeRange, '09:00 - 18:00');
     });
   });
 }

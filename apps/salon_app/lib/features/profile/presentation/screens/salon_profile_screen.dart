@@ -200,7 +200,7 @@ class SalonProfileScreen extends ConsumerWidget {
                   child: OutlinedButton.icon(
                     onPressed: () => _showDeleteSalonDialog(context, ref, salon, s),
                     icon: Icon(Icons.delete_forever_outlined, color: AppColors.of(context).error),
-                    label: Text('Salonu Sil', style: TextStyle(color: AppColors.of(context).error)),
+                    label: Text(s.deleteSalonTitle, style: TextStyle(color: AppColors.of(context).error)),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       side: BorderSide(color: AppColors.of(context).error),
@@ -428,10 +428,10 @@ class SalonProfileScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(2)),
-        title: const Text('Salonu Sil'),
-        content: const Text('Bu salonu silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.'),
+        title: Text(s.deleteSalonTitle),
+        content: Text(s.deleteSalonBody),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.cancel)),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.of(context).error),
             onPressed: () async {
@@ -439,7 +439,7 @@ class SalonProfileScreen extends ConsumerWidget {
               await ref.read(salonProvider.notifier).deleteSalon(salon.id);
               if (context.mounted) context.go('/login');
             },
-            child: Text('Sil', style: TextStyle(color: AppColors.of(context).onPrimary)),
+            child: Text(s.delete, style: TextStyle(color: AppColors.of(context).onPrimary)),
           ),
         ],
       ),

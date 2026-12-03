@@ -292,7 +292,10 @@ class _AppointmentTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(appointment.customerName, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                Text(
+                  appointment.customerName.isEmpty ? s.customerFallback : appointment.customerName,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   '${appointment.serviceName}${appointment.staffName != null ? ' • ${appointment.staffName}' : ''}',

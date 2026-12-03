@@ -31,7 +31,7 @@ class NotificationsScreen extends ConsumerWidget {
       await ref.read(notificationFeedProvider.notifier).markAllAsRead();
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tüm bildirimler okundu olarak işaretlendi')),
+        SnackBar(content: Text(S.of(context).allMarkedRead)),
       );
     } catch (e) {
       if (!context.mounted) return;
@@ -55,6 +55,7 @@ class NotificationsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AppColors.of(context);
+    final s = S.of(context);
     final async = ref.watch(notificationFeedProvider);
     final hasUnread =
         async.asData?.value.items.any((n) => n.isUnread) ?? false;
@@ -62,11 +63,11 @@ class NotificationsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
-        title: const Text('Bildirimler'),
+        title: Text(s.notificationsTitle),
         actions: [
           if (hasUnread)
             IconButton(
-              tooltip: 'Tümünü okundu işaretle',
+              tooltip: s.markAllRead,
               icon: const Icon(Icons.done_all),
               onPressed: () => _markAllAsRead(context, ref),
             ),
@@ -116,7 +117,7 @@ class NotificationBellButton extends ConsumerWidget {
       clipBehavior: Clip.none,
       children: [
         IconButton(
-          tooltip: 'Bildirimler',
+          tooltip: S.of(context).notificationsTitle,
           icon: Icon(Icons.notifications_outlined, color: c.onBanner),
           onPressed: onPressed ?? () => context.push('/notifications'),
         ),

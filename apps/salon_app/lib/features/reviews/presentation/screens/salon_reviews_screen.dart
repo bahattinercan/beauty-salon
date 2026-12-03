@@ -148,7 +148,7 @@ class _SalonReviewsScreenState extends ConsumerState<SalonReviewsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(2)),
-        title: Text(s.replyDialogTitle(review.customerName)),
+        title: Text(s.replyDialogTitle(review.customerName.isEmpty ? s.customerFallback : review.customerName)),
         content: TextField(
           controller: ctrl,
           maxLines: 4,
@@ -176,6 +176,14 @@ class _SalonReviewsScreenState extends ConsumerState<SalonReviewsScreen> {
   }
 }
 
+/// İki harfe kadar baş harf; boş/kısa adlarda güvenli (#21).
+String _initials(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  if (parts.isEmpty) return '?';
+  final two = parts.take(2).map((p) => p.substring(0, 1)).join();
+  return two.toUpperCase();
+}
+
 class _ReviewCard extends StatelessWidget {
   final SalonReview review;
   final VoidCallback onReply;
@@ -186,6 +194,8 @@ class _ReviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final s = S.of(context);
+    // #21 — ad yoksa yerelleştirilmiş "Müşteri"; baş harf hesabı boş adda patlamaz.
+    final customerName = review.customerName.isEmpty ? s.customerFallback : review.customerName;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -203,7 +213,7 @@ class _ReviewCard extends StatelessWidget {
                 radius: 18,
                 backgroundColor: c.secondary,
                 child: Text(
-                  review.customerName.split(' ').map((e) => e[0]).join().substring(0, review.customerName.split(' ').length >= 2 ? 2 : 1),
+                  _initials(customerName),
                   style: TextStyle(fontSize: 12, color: c.primary, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -212,7 +222,7 @@ class _ReviewCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(review.customerName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    Text(customerName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     if (review.serviceName != null)
                       Text(review.serviceName!, style: TextStyle(fontSize: 11, color: c.textSecondary)),
                   ],

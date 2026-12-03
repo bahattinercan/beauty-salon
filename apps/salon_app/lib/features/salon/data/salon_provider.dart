@@ -15,8 +15,10 @@ class WorkingDay {
         isClosed: j['isClosed'] as bool? ?? false,
       );
 
-  String get displayTimeRange {
-    if (isClosed) return 'Kapalı';
+  /// #21 — metin TAŞIMAZ: kapalı gün `null` döner, "Kapalı" cümlesini sunum
+  /// katmanı aktif dile göre (`S.closed`) kurar.
+  String? get displayTimeRange {
+    if (isClosed) return null;
     return '$open - $close';
   }
 

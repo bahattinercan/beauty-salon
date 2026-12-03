@@ -61,6 +61,24 @@ class S {
   String get description      => isEn ? 'Description': 'Açıklama';
   String errorMsg(String msg) => '${isEn ? 'Error' : 'Hata'}: $msg';
 
+  // ── Notifications (#21) ────────────────────────────────────────────────────
+  String get notificationsTitle     => isEn ? 'Notifications'              : 'Bildirimler';
+  String get markAllRead            => isEn ? 'Mark all as read'           : 'Tümünü okundu işaretle';
+  String get allMarkedRead          => isEn ? 'All notifications marked as read' : 'Tüm bildirimler okundu olarak işaretlendi';
+  String get notificationsEmpty     => isEn ? 'No notifications yet'       : 'Henüz bildiriminiz yok';
+  String get notificationsEmptySub  => isEn
+      ? 'Appointment and review activity will appear here.'
+      : 'Randevu ve yorum hareketleri burada görünecek.';
+  String loadMoreWithCount(int remaining) =>
+      isEn ? 'Show more ($remaining)' : 'Daha fazla göster ($remaining)';
+
+  // ── Salon deletion (#21/#23) ───────────────────────────────────────────────
+  String get deleteSalonTitle       => isEn ? 'Delete Salon'               : 'Salonu Sil';
+  String get deleteSalonBody        => isEn
+      ? 'Deleting the salon removes it from the customer app; staff, services and appointments stay in the database but are no longer reachable from this account.'
+      : 'Salon silindiğinde müşteri uygulamasından kalkar; çalışan, hizmet ve randevu kayıtları veritabanında kalır ama bu hesaptan artık erişilemez.';
+  String get customerFallback       => isEn ? 'Customer'                   : 'Müşteri';
+
   // ── Failures (#20) ─────────────────────────────────────────────────────────
   // API/ağ hataları sınıfına göre çevrilir; ham istisna metni GÖSTERİLMEZ.
   String get errBadRequest   => isEn ? 'The request was rejected.'                          : 'İstek reddedildi.';

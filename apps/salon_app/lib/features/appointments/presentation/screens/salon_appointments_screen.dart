@@ -141,7 +141,10 @@ class _SalonAppointmentsScreenState extends ConsumerState<SalonAppointmentsScree
                         onComplete: apt.status == 'CONFIRMED' ? () => _updateStatus(apt.id, 'COMPLETED') : null,
                         onNoShow: apt.status == 'CONFIRMED' ? () => _updateStatus(apt.id, 'NO_SHOW') : null,
                         onCancel: (apt.status == 'PENDING' || apt.status == 'CONFIRMED')
-                            ? () => _showCancelDialog(apt.id, apt.customerName)
+                            ? () => _showCancelDialog(
+                                  apt.id,
+                                  apt.customerName.isEmpty ? s.customerFallback : apt.customerName,
+                                )
                             : null,
                       );
                     },
@@ -275,7 +278,11 @@ class _AppointmentTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(appointment.customerName, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                      // #21 — ad boşsa yerelleştirilmiş "Müşteri" gösterilir.
+                      Text(
+                        appointment.customerName.isEmpty ? s.customerFallback : appointment.customerName,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         '${appointment.serviceName}${appointment.staffName != null ? ' • ${appointment.staffName}' : ''}',

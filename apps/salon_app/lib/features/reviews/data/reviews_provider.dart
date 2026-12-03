@@ -26,7 +26,7 @@ class SalonReview {
 
   factory SalonReview.fromJson(Map<String, dynamic> j) => SalonReview(
         id: j['id']?.toString() ?? '',
-        customerName: j['customer']?['fullName']?.toString() ?? 'Müşteri',
+        customerName: j['customer']?['fullName']?.toString() ?? '',
         rating: (j['rating'] as num?)?.toDouble() ?? 0,
         comment: j['comment']?.toString(),
         replyText: j['salonReply']?.toString(),
