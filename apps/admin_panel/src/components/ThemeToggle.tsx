@@ -2,24 +2,31 @@
 
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { useTheme, type Theme } from '@/providers/ThemeProvider';
+import { useI18n } from '@/providers/LocaleProvider';
 
-const OPTIONS: { value: Theme; label: string; Icon: typeof Sun }[] = [
-  { value: 'light', label: 'Açık', Icon: Sun },
-  { value: 'dark', label: 'Koyu', Icon: Moon },
-  { value: 'system', label: 'Sistem', Icon: Monitor },
+/**
+ * #29 — etiketler `shell.theme.*` anahtarlarından çözülür: tema seçici kabuğun
+ * tek çevrilmemiş kontrolüydü (Türkçe literal + `aria-label="Tema"`).
+ */
+const OPTIONS: { value: Theme; labelKey: string; Icon: typeof Sun }[] = [
+  { value: 'light', labelKey: 'shell.theme.light', Icon: Sun },
+  { value: 'dark', labelKey: 'shell.theme.dark', Icon: Moon },
+  { value: 'system', labelKey: 'shell.theme.system', Icon: Monitor },
 ];
 
 export default function ThemeToggle({ className = '' }: { className?: string }) {
   const { theme, setTheme, mounted } = useTheme();
+  const { t } = useI18n();
 
   return (
     <div
       role="radiogroup"
-      aria-label="Tema"
+      aria-label={t('shell.theme.label')}
       className={`flex items-center gap-1 rounded-pill border border-border bg-surface-variant p-1 ${className}`}
     >
-      {OPTIONS.map(({ value, label, Icon }) => {
+      {OPTIONS.map(({ value, labelKey, Icon }) => {
         const active = mounted && theme === value;
+        const label = t(labelKey);
         return (
           <button
             key={value}

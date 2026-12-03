@@ -5,19 +5,27 @@
  * okunması ve seçimin `app_theme` anahtarına yazılması. `src/` değişmez:
  * bileşen gerçek `ThemeProvider` ile sarılır, yalnız jsdom'un sağlamadığı
  * `matchMedia` `tests/unit/setup.ts` içinde stub'lanır.
+ *
+ * #29 — etiketler artık `shell.theme.*` anahtarlarından gelir; bu yüzden test
+ * bileşeni gerçek `LocaleProvider` ile sarar ve iki dilde erişilebilir adı ölçer.
  */
 import { describe, expect, test } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import ThemeToggle from '@/components/ThemeToggle';
+import LocaleProvider from '@/providers/LocaleProvider';
 import ThemeProvider, { THEME_STORAGE_KEY } from '@/providers/ThemeProvider';
+import { LOCALE_STORAGE_KEY, type LocaleMode } from '@/lib/i18n';
 
-function renderToggle() {
+function renderToggle(mode: LocaleMode = 'tr') {
+  localStorage.removeItem(LOCALE_STORAGE_KEY);
   return render(
-    <ThemeProvider>
-      <ThemeToggle />
-    </ThemeProvider>
+    <LocaleProvider initialMode={mode}>
+      <ThemeProvider>
+        <ThemeToggle />
+      </ThemeProvider>
+    </LocaleProvider>
   );
 }
 
@@ -32,6 +40,28 @@ describe('ThemeToggle', () => {
       'Koyu',
       'Sistem',
     ]);
+  });
+
+  // #29 — İngilizce modda etiketler Türkçe kalmamalı.
+  test('İngilizce modda radiogroup "Theme", seçenekler "Light/Dark/System" adını verir', () => {
+    renderToggle('en');
+
+    expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeTruthy();
+    expect(
+      screen.getAllByRole('radio').map((r) => r.getAttribute('aria-label'))
+    ).toEqual(['Light', 'Dark', 'System']);
+    expect(screen.queryByRole('radiogroup', { name: 'Tema' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Dark' }).getAttribute('title')).toBe('Dark');
+  });
+
+  test('dil değişince etiketler yeni dile geçer (aynı bileşen, iki render)', () => {
+    const { unmount } = renderToggle('tr');
+    expect(screen.getByRole('radio', { name: 'Açık' })).toBeTruthy();
+    unmount();
+
+    renderToggle('en');
+    expect(screen.getByRole('radio', { name: 'Light' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Açık' })).toBeNull();
   });
 
   test('kayıt yokken varsayılan tema "Sistem" seçili gelir', () => {
