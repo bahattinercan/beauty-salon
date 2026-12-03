@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/extensions/error_extensions.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../appointments/presentation/providers/appointments_provider.dart';
 import '../../../salon_detail/domain/entities/salon_detail.dart';
@@ -114,6 +115,13 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
   final String salonId;
   BookingNotifier(this.salonId);
 
+  /// Uçuştaki availability isteğinin anahtarı (date|services|staff). Aynı
+  /// slot değişimi için ikinci çağrı yok sayılır (#38).
+  String? _slotsRequestKey;
+
+  /// Her yeni turda artar: geç dönen eski yanıt yeni state'i ezemez.
+  int _slotsRequestSeq = 0;
+
   @override
   Future<BookingState> build() async {
     final result = await getIt<GetSalonDetailUseCase>()(salonId);
@@ -190,35 +198,51 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
     final services = s.services;
     if (services.isEmpty) return;
 
-    // "Herhangi bir çalışan" seçildiğinde seçilen TÜM hizmetleri sunan
-    // çalışanların boş saatleri birleştirilir; tek çalışan seçildiyse sadece o.
-    final staffIds = _candidateStaffIds(s);
-    if (staffIds.isEmpty) {
+    // Seçilen hizmetlerin tamamını sunan kimse yoksa istek atılmaz.
+    if (capableStaffIndexes(s.salon, services).isEmpty) {
       state = AsyncData(s.copyWith(loadingSlots: false, slots: const [], error: null));
       return;
     }
 
+    // "Herhangi bir personel" -> `staffId: null`: sunucu yetkin havuzun
+    // birleşimini TEK yanıtta hesaplar (staffId opsiyonel, bkz. apps/api
+    // getAvailableSlots). Personel çarpı sayıda istek atılmaz (#38).
+    final staffId = resolveStaffIdForRequest(salon: s.salon, staffIndex: s.staffIndex);
     final serviceIds = services.map((service) => service.id).toList();
+    final date = _dateToString(s.date);
+
+    // Aynı slot değişimi için tek tur: `nextStep()` ve ekranın kendi çağrısı
+    // üst üste binse de ikinci istek atılmaz.
+    final requestKey = '$date|${serviceIds.join(',')}|${staffId ?? 'any'}';
+    if (_slotsRequestKey == requestKey) return;
+
+    _slotsRequestKey = requestKey;
+    final seq = ++_slotsRequestSeq;
     state = AsyncData(s.copyWith(loadingSlots: true, slots: const [], time: null));
 
-    final perStaff = await Future.wait(
-      staffIds.map((staffId) => getIt<GetAvailableSlotsUseCase>()(
-        salonId: salonId,
-        staffId: staffId,
-        serviceIds: serviceIds,
-        date: _dateToString(s.date),
-      )),
+    final result = await getIt<GetAvailableSlotsUseCase>()(
+      salonId: salonId,
+      staffId: staffId,
+      serviceIds: serviceIds,
+      date: date,
     );
 
-    final merged = mergeSlots(
-      perStaff
-          .map((r) => r.fold((_) => const <BookingSlot>[], (List<BookingSlot> slots) => slots))
-          .toList(),
-    );
+    // Daha yeni bir tur başladıysa bu (geç kalan) yanıt yok sayılır.
+    if (seq != _slotsRequestSeq) return;
+    _slotsRequestKey = null;
 
     final cur = _current;
     if (cur == null) return;
-    state = AsyncData(cur.copyWith(loadingSlots: false, slots: merged));
+
+    result.fold(
+      // Hata "boş saat" gibi gosterilmez: 429/ağ hatası retry ile görünür (#38).
+      (failure) => state = AsyncData(
+        cur.copyWith(loadingSlots: false, slots: const [], error: failure.displayMessage),
+      ),
+      (slots) => state = AsyncData(
+        cur.copyWith(loadingSlots: false, slots: mergeSlots([slots]), error: null),
+      ),
+    );
   }
 
   /// Başarılıysa appointment id döner, hata durumunda null.
@@ -271,23 +295,6 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
         return appointmentId;
       },
     );
-  }
-
-  /// Seçilen hizmetlerin TAMAMINI sunan çalışanlar (personel seçici ile
-  /// aynı yetkinlik kuralı: `staffServesAllServices`).
-  List<String> _candidateStaffIds(BookingState s) {
-    final services = s.services;
-    if (services.isEmpty) return const [];
-
-    final capable = capableStaffIndexes(s.salon, services)
-        .map((index) => s.salon.staff[index].id)
-        .toList();
-
-    if (s.staffIndex != null && s.staffIndex != -1) {
-      final chosen = s.salon.staff[s.staffIndex!].id;
-      return capable.contains(chosen) ? [chosen] : const [];
-    }
-    return capable;
   }
 
   static String _dateToString(DateTime d) =>

@@ -14,7 +14,7 @@ class BookingRepositoryImpl implements BookingRepository {
   @override
   Future<Either<Failure, List<BookingSlot>>> getAvailableSlots({
     required String salonId,
-    required String staffId,
+    String? staffId,
     required List<String> serviceIds,
     required String date,
   }) async {

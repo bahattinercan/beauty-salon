@@ -15,9 +15,11 @@ class MissingAppointmentIdException implements Exception {
 }
 
 abstract class BookingRemoteDataSource {
+  /// `staffId` **opsiyonel**: null verilirse istek `staffId` parametresi
+  /// göndermez ve sunucu yetkin personelin birleşimini hesaplar (#38).
   Future<List<BookingSlot>> getAvailableSlots({
     required String salonId,
-    required String staffId,
+    String? staffId,
     required List<String> serviceIds,
     required String date,
   });
@@ -40,7 +42,7 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
   @override
   Future<List<BookingSlot>> getAvailableSlots({
     required String salonId,
-    required String staffId,
+    String? staffId,
     required List<String> serviceIds,
     required String date,
   }) async {
@@ -48,7 +50,9 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
       ApiConstants.availableSlots,
       queryParameters: {
         'salonId': salonId,
-        'staffId': staffId,
+        // "Herhangi bir personel" seçildiğinde parametre hiç gönderilmez:
+        // sunucu yetkin havuzu kurup birleşimi tek yanıtta döner (#38).
+        'staffId': ?staffId,
         // Birden fazla hizmet tek randevuda: API virgüllü liste bekliyor
         'serviceIds': serviceIds.join(','),
         'date': date,

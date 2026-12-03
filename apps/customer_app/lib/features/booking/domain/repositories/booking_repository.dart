@@ -5,7 +5,7 @@ import '../entities/booking_slot.dart';
 abstract class BookingRepository {
   Future<Either<Failure, List<BookingSlot>>> getAvailableSlots({
     required String salonId,
-    required String staffId,
+    String? staffId,
     required List<String> serviceIds,
     required String date,
   });

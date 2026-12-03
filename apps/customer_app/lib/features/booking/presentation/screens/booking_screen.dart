@@ -40,8 +40,9 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     if (state == null) return;
 
     if (state.step < 3) {
+      // Tek sahip: `nextStep()` zaman adımına geçişte slotları kendisi yükler.
+      // Ekranın ayrıca `loadSlots()` çağırması ilk geçişi ikiye katlıyordu (#38).
       notifier.nextStep();
-      if (state.step + 1 == 2) await notifier.loadSlots();
       return;
     }
 

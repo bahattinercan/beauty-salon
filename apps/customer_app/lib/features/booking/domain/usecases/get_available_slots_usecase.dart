@@ -11,7 +11,7 @@ class GetAvailableSlotsUseCase {
 
   Future<Either<Failure, List<BookingSlot>>> call({
     required String salonId,
-    required String staffId,
+    String? staffId,
     required List<String> serviceIds,
     required String date,
   }) =>
