@@ -94,6 +94,18 @@ class S {
       ? 'Deleting the salon removes it from the customer app; staff, services and appointments stay in the database but are no longer reachable from this account.'
       : 'Salon silindiğinde müşteri uygulamasından kalkar; çalışan, hizmet ve randevu kayıtları veritabanında kalır ama bu hesaptan artık erişilemez.';
   String get customerFallback       => isEn ? 'Customer'                   : 'Müşteri';
+  // #23 — silme onayı: salon adını yazmadan düğme açılmaz.
+  String deleteSalonConfirmHint(String name) => isEn
+      ? 'Type the salon name ("$name") to confirm.'
+      : 'Onaylamak için salon adını ("$name") yazın.';
+  String get deleteSalonDone        => isEn ? 'Salon deleted. You have been signed out.' : 'Salon silindi. Oturumunuz kapatıldı.';
+
+  // ── No salon (#23) ─────────────────────────────────────────────────────────
+  String get noSalonTitle  => isEn ? 'No salon found'  : 'Salon bulunamadı';
+  String get noSalonBody   => isEn
+      ? 'This account has no salon. It was deleted, or it was never assigned to you. Sign in with another account or contact the platform administrator.'
+      : 'Bu hesaba bağlı bir salon yok. Salon silinmiş ya da hesabınıza hiç atanmamış olabilir. Başka bir hesapla giriş yapın veya platform yöneticisine başvurun.';
+  String get noSalonRetry  => isEn ? 'Check again'     : 'Tekrar kontrol et';
 
   // ── Failures (#20) ─────────────────────────────────────────────────────────
   // API/ağ hataları sınıfına göre çevrilir; ham istisna metni GÖSTERİLMEZ.

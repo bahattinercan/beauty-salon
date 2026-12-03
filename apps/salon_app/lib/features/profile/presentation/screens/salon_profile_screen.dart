@@ -10,6 +10,7 @@ import '../../../../core/network/media_url.dart';
 import '../../../../core/network/upload_service.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../auth/data/auth_provider.dart';
+import '../widgets/delete_salon_dialog.dart';
 import '../../../salon/data/salon_provider.dart';
 
 String _dayName(String key, S s) {
@@ -422,26 +423,20 @@ class SalonProfileScreen extends ConsumerWidget {
     );
   }
 
-  // SA-003: Salon silme onay dialog'u
+  // SA-003 + #23: Salon silme onayı — salon adı yazılmadan düğme açılmaz.
   void _showDeleteSalonDialog(BuildContext context, WidgetRef ref, SalonInfo salon, S s) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(2)),
-        title: Text(s.deleteSalonTitle),
-        content: Text(s.deleteSalonBody),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.cancel)),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.of(context).error),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await ref.read(salonProvider.notifier).deleteSalon(salon.id);
-              if (context.mounted) context.go('/login');
-            },
-            child: Text(s.delete, style: TextStyle(color: AppColors.of(context).onPrimary)),
-          ),
-        ],
+      builder: (ctx) => DeleteSalonDialog(
+        salon: salon,
+        onConfirmed: () async {
+          // #23 — silme + oturum kapatma tek sözleşmede (SalonNotifier).
+          await ref.read(salonProvider.notifier).deleteSalonAndSignOut(salon.id);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.deleteSalonDone)));
+            context.go('/login');
+          }
+        },
       ),
     );
   }

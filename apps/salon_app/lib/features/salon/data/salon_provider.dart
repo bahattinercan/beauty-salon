@@ -154,4 +154,14 @@ class SalonNotifier extends AsyncNotifier<SalonInfo?> {
     await api.dio.delete('/salons/$salonId');
     state = const AsyncData(null);
   }
+
+  /// #23 — Silme sonrası TEK sözleşme: kayıt silinir VE oturum kapatılır.
+  ///
+  /// Önceki hali yalnız `state = null` yapıp `/login`e gidiyordu; router oturumu
+  /// hâlâ açık gördüğü için kullanıcıyı boş dashboard'a geri atıyordu. Oturum
+  /// kapatılınca `/login` kalıcı olur ve hesap başka hesapla değiştirilebilir.
+  Future<void> deleteSalonAndSignOut(String salonId) async {
+    await deleteSalon(salonId);
+    await ref.read(authProvider.notifier).logout();
+  }
 }

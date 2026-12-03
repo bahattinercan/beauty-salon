@@ -6,6 +6,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/l10n/error_text.dart';
 import '../../../../core/widgets/state_view.dart';
+import '../../../auth/data/auth_provider.dart';
 import '../../../salon/data/salon_provider.dart';
 import '../../../dashboard/data/dashboard_provider.dart';
 import '../../../notifications/presentation/screens/notifications_screen.dart';
@@ -19,6 +20,16 @@ class DashboardScreen extends ConsumerWidget {
     final s = S.of(context);
     final salonAsync = ref.watch(salonProvider);
     final dashAsync = ref.watch(dashboardProvider);
+
+    // #23 — oturum açık ama salon YOK (silinmiş/atanmamış): sıfır dolu panel
+    // yerine açık bir durum + çıkış yolu gösterilir.
+    final loggedIn = ref.watch(authProvider).asData?.value.isLoggedIn ?? false;
+    if (loggedIn && salonAsync.hasValue && salonAsync.value == null) {
+      return _NoSalonScreen(
+        onRetry: () => ref.read(salonProvider.notifier).refresh(),
+        onSignOut: () => ref.read(authProvider.notifier).logout(),
+      );
+    }
 
     return Scaffold(
       backgroundColor: c.background,
@@ -380,6 +391,65 @@ class _StatCard extends StatelessWidget {
           ),
           Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.onPrimary.withValues(alpha: 0.82))),
         ],
+      ),
+    );
+  }
+}
+
+/// #23 — `salon == null` durumu: panel sıfırlarla dolmaz, kullanıcı ne olduğunu
+/// görür ve iki çıkış yolu olur (yeniden kontrol / çıkış).
+class _NoSalonScreen extends ConsumerWidget {
+  final VoidCallback onRetry;
+  final Future<void> Function() onSignOut;
+
+  const _NoSalonScreen({required this.onRetry, required this.onSignOut});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = AppColors.of(context);
+    final s = S.of(context);
+
+    return Scaffold(
+      backgroundColor: c.background,
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.storefront_outlined, size: 56, color: c.textHint),
+              const SizedBox(height: 16),
+              Text(
+                s.noSalonTitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                s.noSalonBody,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: c.textSecondary),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh, size: 18),
+                label: Text(s.noSalonRetry),
+                style: ElevatedButton.styleFrom(backgroundColor: c.primary),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await onSignOut();
+                  if (context.mounted) context.go('/login');
+                },
+                icon: Icon(Icons.logout, size: 18, color: c.error),
+                label: Text(s.signOut, style: TextStyle(color: c.error)),
+                style: OutlinedButton.styleFrom(side: BorderSide(color: c.error)),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
