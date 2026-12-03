@@ -42,7 +42,7 @@ class _SalonReviewsScreenState extends ConsumerState<SalonReviewsScreen> {
           final salon = salonAsync.asData?.value;
           final avgRating = salon?.ratingAvg ?? 0.0;
           final totalCount = salon?.reviewCount ?? feed.total;
-          final unrepliedCount = feed.reviews.where((r) => !r.hasReply).length;
+          final unrepliedCount = feed.unanswered;
 
           return RefreshIndicator(
             onRefresh: () => ref.read(reviewsProvider.notifier).refresh(),

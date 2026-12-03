@@ -109,7 +109,17 @@ const getBySalon = async (req, res, next) => {
       offset,
     });
 
-    successResponse(res, paginatedResponse(rows, count, page, limit));
+    // #5 — "yanıtsız" sayacı yüklenen sayfayı değil salonun tüm yorumlarını sayar.
+    // `meta.unanswered` additive: mevcut `meta` alanları ve `data` dizisi korunur.
+    const unanswered = await Review.count({
+      where: { salonId: req.params.salonId, isVisible: true, salonReply: null },
+    });
+    const paginated = paginatedResponse(rows, count, page, limit);
+
+    successResponse(res, {
+      ...paginated,
+      meta: { ...paginated.meta, unanswered },
+    });
   } catch (error) {
     next(error);
   }

@@ -538,4 +538,62 @@ describe('Review API', () => {
       }
     });
   });
+
+  // #5 — "yanıtsız" sayacı yüklenen sayfayı değil salonun tamamını sayar.
+  describe('GET /reviews/salon/:salonId — meta.unanswered (#5)', () => {
+    const { Review } = require('../src/models');
+
+    const createUnansweredReview = async (comment) => {
+      const appointment = await newCompletedAppointment(
+        customer, salon1, data.staff.staff1, data.services.service1
+      );
+      return Review.create({
+        customerId: customer.id,
+        salonId: salon1.id,
+        appointmentId: appointment.id,
+        rating: 4,
+        comment,
+        isVisible: true,
+      });
+    };
+
+    const unansweredInDb = () =>
+      Review.count({ where: { salonId: salon1.id, isVisible: true, salonReply: null } });
+
+    it('sayaç sayfayı değil salonun tüm yanıtsız yorumlarını sayar', async () => {
+      await createUnansweredReview('Sayfa testi 1');
+      await createUnansweredReview('Sayfa testi 2');
+
+      const expected = await unansweredInDb();
+      expect(expected).to.be.at.least(2);
+
+      const res = await supertest(app)
+        .get(`/api/v1/reviews/salon/${salon1.id}`)
+        .query({ page: 1, limit: 1 });
+
+      expect(res.status).to.equal(200);
+      expect(res.body.data.data).to.have.length(1);
+      expect(res.body.data.meta.unanswered).to.equal(expected);
+      // Kanıt: sayaç yüklenen sayfadaki yorum sayısından büyük.
+      expect(res.body.data.meta.unanswered).to.be.greaterThan(res.body.data.data.length);
+    });
+
+    it('yanıt eklenince meta.unanswered azalır', async () => {
+      const review = await createUnansweredReview('Yanıtlanacak yorum');
+      const before = await unansweredInDb();
+
+      const reply = await supertest(app)
+        .patch(`/api/v1/reviews/${review.id}/reply`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ reply: 'Teşekkür ederiz' });
+      expect(reply.status).to.equal(200);
+
+      const res = await supertest(app)
+        .get(`/api/v1/reviews/salon/${salon1.id}`)
+        .query({ page: 1, limit: 1 });
+
+      expect(res.body.data.meta.unanswered).to.equal(before - 1);
+      expect(res.body.data.meta.unanswered).to.equal(await unansweredInDb());
+    });
+  });
 });
