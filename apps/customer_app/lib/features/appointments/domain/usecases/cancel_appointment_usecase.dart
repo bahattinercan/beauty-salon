@@ -8,6 +8,6 @@ class CancelAppointmentUseCase {
   final AppointmentsRepository _repository;
   CancelAppointmentUseCase(this._repository);
 
-  Future<Either<Failure, Unit>> call(String id) =>
-      _repository.cancelAppointment(id);
+  Future<Either<Failure, Unit>> call(String id, {String? reason}) =>
+      _repository.cancelAppointment(id, reason: reason);
 }

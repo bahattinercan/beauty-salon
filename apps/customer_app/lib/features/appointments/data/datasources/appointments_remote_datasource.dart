@@ -6,7 +6,7 @@ import '../models/appointment_model.dart';
 
 abstract class AppointmentsRemoteDataSource {
   Future<List<Appointment>> getMyAppointments();
-  Future<void> cancelAppointment(String id);
+  Future<void> cancelAppointment(String id, {String? reason});
 }
 
 @Injectable(as: AppointmentsRemoteDataSource)
@@ -24,8 +24,16 @@ class AppointmentsRemoteDataSourceImpl implements AppointmentsRemoteDataSource {
         .toList();
   }
 
+  /// #32 — `reason` is part of the cancel flow: the API stores it as
+  /// `cancellationReason` and the salon owner reads it. An empty reason sends no
+  /// body, exactly like before, so nothing is invented when the customer skips
+  /// the optional field.
   @override
-  Future<void> cancelAppointment(String id) async {
-    await _apiClient.patch('/appointments/$id/cancel');
+  Future<void> cancelAppointment(String id, {String? reason}) async {
+    final trimmed = reason?.trim();
+    await _apiClient.patch(
+      '/appointments/$id/cancel',
+      data: (trimmed == null || trimmed.isEmpty) ? null : {'reason': trimmed},
+    );
   }
 }

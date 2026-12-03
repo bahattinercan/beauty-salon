@@ -5,8 +5,10 @@ import '../../../../app/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/widgets/pill_bottom_nav.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/utils/snackbar.dart';
 import '../../../../core/widgets/state_view.dart';
 import '../../domain/entities/appointment.dart';
+import '../l10n/appointments_strings.dart';
 import '../providers/appointments_provider.dart';
 import '../widgets/appointment_card.dart';
 
@@ -135,40 +137,92 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
     );
   }
 
-  void _showCancelDialog(Appointment a) {
+  Future<void> _showCancelDialog(Appointment a) async {
+    final s = S.of(context);
+
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => _CancelDialog(salonName: a.salon.name),
+    );
+    // Dismissed without confirming: nothing to cancel.
+    if (reason == null) return;
+
+    // #32 — the outcome decides which message is shown: the old code always
+    // reported success, even when the API refused the cancellation.
+    final result = await ref
+        .read(appointmentsProvider.notifier)
+        .cancel(a.id, reason: reason.isEmpty ? null : reason);
+    if (!mounted) return;
+
+    result.fold(
+      (failure) => showAppSnackBar(
+        context,
+        '${s.appointmentsCancelFailed}: ${failure.message}',
+        isError: true,
+      ),
+      (_) => showAppSnackBar(context, s.appointmentsCancelled2),
+    );
+  }
+}
+
+/// Cancel confirmation with the optional reason the API forwards to the salon.
+/// Pops the trimmed reason (possibly empty) on confirm and `null` on dismiss.
+class _CancelDialog extends StatefulWidget {
+  final String salonName;
+
+  const _CancelDialog({required this.salonName});
+
+  @override
+  State<_CancelDialog> createState() => _CancelDialogState();
+}
+
+class _CancelDialogState extends State<_CancelDialog> {
+  final TextEditingController _reasonController = TextEditingController();
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final s = S.of(context);
 
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(2)),
-        title: Text(s.appointmentsCancelTitle),
-        content: Text('${a.salon.name} ${s.appointmentsCancelContent}'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(s.appointmentsCancelKeep),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await ref.read(appointmentsProvider.notifier).cancel(a.id);
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(s.appointmentsCancelled2),
-                    backgroundColor: colors.error,
-                  ),
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: colors.error),
-            child: Text(s.appointmentsCancelDo,
-                style: const TextStyle(color: Colors.white)),
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(2)),
+      title: Text(s.appointmentsCancelTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${widget.salonName} ${s.appointmentsCancelContent}'),
+          const SizedBox(height: 8),
+          TextField(
+            key: const Key('cancel-reason-field'),
+            controller: _reasonController,
+            maxLength: 200,
+            decoration: InputDecoration(
+              hintText: s.appointmentsCancelReasonHint,
+            ),
           ),
         ],
       ),
+      actions: [
+        TextButton(
+          key: const Key('cancel-keep-button'),
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.appointmentsCancelKeep),
+        ),
+        ElevatedButton(
+          key: const Key('cancel-confirm-button'),
+          onPressed: () => Navigator.pop(context, _reasonController.text.trim()),
+          style: ElevatedButton.styleFrom(backgroundColor: colors.error),
+          child: Text(s.appointmentsCancelDo,
+              style: const TextStyle(color: Colors.white)),
+        ),
+      ],
     );
   }
 }
