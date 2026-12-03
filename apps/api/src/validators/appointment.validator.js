@@ -1,6 +1,11 @@
 const { body, query } = require('express-validator');
+const { paginationRules } = require('../utils/pagination');
 
 const MAX_SERVICES_PER_APPOINTMENT = 5;
+// Appointment.status ENUM değerleri (src/models/Appointment.js). ENUM kolonuna
+// geçersiz değer gitmesi Postgres'te 500 üretiyordu (#17).
+const APPOINTMENT_STATUS_VALUES = ['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW'];
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Randevu en fazla 5 hizmet içerebilir. `serviceIds` (çoklu) önceliklidir;
@@ -60,4 +65,44 @@ const availableSlotsValidator = [
   query('date').matches(/^\d{4}-\d{2}-\d{2}$/).withMessage('Tarih YYYY-MM-DD formatında olmalıdır'),
 ];
 
-module.exports = { createAppointmentValidator, availableSlotsValidator, MAX_SERVICES_PER_APPOINTMENT };
+// GET /appointments/my — sayfalama + durum filtresi (#17)
+const myAppointmentsQueryValidator = [
+  ...paginationRules,
+  query('status').optional().isIn(APPOINTMENT_STATUS_VALUES)
+    .withMessage(`status ${APPOINTMENT_STATUS_VALUES.join(', ')} değerlerinden biri olmalıdır`),
+];
+
+// GET /appointments/salon/:salonId — sayfalama + tarih/durum filtreleri (#17).
+// `date`, `from`, `to` DATEONLY kolonuna gider: biçimsiz değer eskiden 500 üretiyordu.
+const salonAppointmentsQueryValidator = [
+  ...paginationRules,
+  query('status').optional().isIn(APPOINTMENT_STATUS_VALUES)
+    .withMessage(`status ${APPOINTMENT_STATUS_VALUES.join(', ')} değerlerinden biri olmalıdır`),
+  query('date').optional().matches(DATE_ONLY_PATTERN)
+    .withMessage('date YYYY-MM-DD biçiminde olmalıdır'),
+  query('from').optional().matches(DATE_ONLY_PATTERN)
+    .withMessage('from YYYY-MM-DD biçiminde olmalıdır'),
+  query('to').optional().matches(DATE_ONLY_PATTERN)
+    .withMessage('to YYYY-MM-DD biçiminde olmalıdır'),
+  // Aralık ya iki uçla ya hiç verilmez; tek uç sessizce yok sayılmaz.
+  query().custom((value) => {
+    const { from, to } = value;
+    if ((from && !to) || (!from && to)) {
+      throw new Error('Tarih aralığı için from ve to birlikte verilmelidir');
+    }
+    // YYYY-MM-DD sözlük sırası kronolojik sıradır
+    if (from && to && DATE_ONLY_PATTERN.test(from) && DATE_ONLY_PATTERN.test(to) && to < from) {
+      throw new Error('to, from değerinden önce olamaz');
+    }
+    return true;
+  }),
+];
+
+module.exports = {
+  createAppointmentValidator,
+  availableSlotsValidator,
+  myAppointmentsQueryValidator,
+  salonAppointmentsQueryValidator,
+  APPOINTMENT_STATUS_VALUES,
+  MAX_SERVICES_PER_APPOINTMENT,
+};

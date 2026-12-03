@@ -1,6 +1,6 @@
 const { sequelize } = require('../config/database');
 const { Review, Appointment, Salon, User, Service } = require('../models');
-const { successResponse, paginate, paginatedResponse } = require('../utils/helpers');
+const { successResponse, paginate, paginatedResponse, paginationMeta } = require('../utils/helpers');
 
 // POST /reviews
 const create = async (req, res, next) => {
@@ -95,17 +95,23 @@ const getBySalon = async (req, res, next) => {
   }
 };
 
-// GET /reviews/my
+// GET /reviews/my — sayfalı (#17). `data` dizi kalır, sayfa bilgisi `meta`ya eklenir.
 const getMyReviews = async (req, res, next) => {
   try {
-    const reviews = await Review.findAll({
+    const { page, limit, offset } = paginate(req.query.page, req.query.limit);
+
+    const { count, rows } = await Review.findAndCountAll({
       where: { customerId: req.user.id },
       include: [
         { model: Salon, as: 'salon', attributes: ['id', 'name', 'logoUrl'] },
       ],
       order: [['createdAt', 'DESC']],
+      limit,
+      offset,
+      distinct: true,
     });
-    successResponse(res, reviews);
+
+    successResponse(res, rows, 200, paginationMeta(count, page, limit));
   } catch (error) {
     next(error);
   }

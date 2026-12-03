@@ -1,3 +1,5 @@
+const { parsePagination, paginationMeta } = require('./pagination');
+
 // Haversine mesafe hesaplama (km)
 const calculateDistance = (lat1, lon1, lat2, lon2) => {
   const R = 6371;
@@ -13,31 +15,31 @@ const calculateDistance = (lat1, lon1, lat2, lon2) => {
 
 const toRad = (deg) => deg * (Math.PI / 180);
 
-// Sayfalama helper
-const paginate = (page = 1, limit = 20) => {
-  const p = Math.max(1, parseInt(page));
-  const l = Math.min(100, Math.max(1, parseInt(limit)));
-  return { limit: l, offset: (p - 1) * l, page: p };
-};
+// Sayfalama helper — #17: tek kaynak `utils/pagination.js`.
+// Değişmez: geçersiz `page`/`limit` varsayılana düşer, `limit` 100'de kırpılır;
+// böylece NaN hiçbir zaman Sequelize sorgusuna ulaşmaz.
+const paginate = (page = 1, limit = 20) => parsePagination(page, limit);
 
-// Sayfalama response
+// Sayfalama response — iç içe zarf (`data` + `meta`), eski sözleşmeyi korur
 const paginatedResponse = (data, total, page, limit) => ({
   data,
-  meta: {
-    total,
-    page,
-    limit,
-    totalPages: Math.ceil(total / limit),
-  },
+  meta: paginationMeta(total, page, limit),
 });
 
-// Başarılı response
-const successResponse = (res, data, statusCode = 200) => {
+// Başarılı response — `meta` verilirse `data`nın yanına eklenir (mevcut alanlar korunur)
+const successResponse = (res, data, statusCode = 200, meta) => {
   res.status(statusCode).json({
     success: true,
     data,
+    ...(meta ? { meta } : {}),
     timestamp: new Date().toISOString(),
   });
 };
 
-module.exports = { calculateDistance, paginate, paginatedResponse, successResponse };
+module.exports = {
+  calculateDistance,
+  paginate,
+  paginatedResponse,
+  paginationMeta,
+  successResponse,
+};

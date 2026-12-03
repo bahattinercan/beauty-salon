@@ -484,4 +484,58 @@ describe('Review API', () => {
 
     });
   });
+
+  // #17 — `?limit=abc` NaN üretip 500'e düşüyordu; `/reviews/my` ise sayfalanmıyordu.
+  describe('Liste sayfalama ve query doğrulaması (#17)', () => {
+    it('GET /reviews/my ?limit=abc 400 döner (500 değil)', async () => {
+      const res = await supertest(app)
+        .get('/api/v1/reviews/my')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .query({ limit: 'abc' });
+
+      expect(res.status, JSON.stringify(res.body)).to.equal(400);
+      expect(res.body.success).to.equal(false);
+      expect(res.body.errors.join(' ')).to.include('limit');
+    });
+
+    it('GET /reviews/salon/:salonId ?limit=abc 400 döner (500 değil)', async () => {
+      const res = await supertest(app)
+        .get(`/api/v1/reviews/salon/${salon1.id}`)
+        .query({ limit: 'abc' });
+
+      expect(res.status, JSON.stringify(res.body)).to.equal(400);
+      expect(res.body.errors.join(' ')).to.include('limit');
+    });
+
+    it('GET /reviews/my data dizisi + meta döner', async () => {
+      const res = await supertest(app)
+        .get('/api/v1/reviews/my')
+        .set('Authorization', `Bearer ${customerToken}`);
+
+      expect(res.status).to.equal(200);
+      expect(res.body.data).to.be.an('array');
+      expect(res.body.meta).to.include({ page: 1, limit: 20 });
+      expect(res.body.meta).to.have.property('total');
+      expect(res.body.meta).to.have.property('totalPages');
+    });
+
+    it('GET /reviews/my sayfa 2 farklı yorum kümesi döner', async () => {
+      const first = await supertest(app)
+        .get('/api/v1/reviews/my')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .query({ page: 1, limit: 1 });
+      const second = await supertest(app)
+        .get('/api/v1/reviews/my')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .query({ page: 2, limit: 1 });
+
+      expect(first.status).to.equal(200);
+      expect(second.status).to.equal(200);
+      expect(first.body.meta.limit).to.equal(1);
+      expect(second.body.meta.page).to.equal(2);
+      if (first.body.meta.total > 1) {
+        expect(second.body.data[0].id).to.not.equal(first.body.data[0].id);
+      }
+    });
+  });
 });

@@ -1,7 +1,7 @@
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const { Appointment, AppointmentService, Service, Staff, Salon, StaffService, User } = require('../models');
-const { successResponse } = require('../utils/helpers');
+const { successResponse, paginate, paginationMeta } = require('../utils/helpers');
 const { serializeAppointment, appointmentItemsInclude } = require('../utils/appointmentSerializer');
 
 const MAX_SERVICES_PER_APPOINTMENT = 5;
@@ -305,13 +305,14 @@ const getAvailableSlots = async (req, res, next) => {
   }
 };
 
-// GET /appointments/my
+// GET /appointments/my — sayfalı (#17). `data` dizi kalır, sayfa bilgisi `meta`ya eklenir.
 const getMyAppointments = async (req, res, next) => {
   try {
+    const { page, limit, offset } = paginate(req.query.page, req.query.limit);
     const where = { customerId: req.user.id };
     if (req.query.status) where.status = req.query.status;
 
-    const appointments = await Appointment.findAll({
+    const { count, rows } = await Appointment.findAndCountAll({
       where,
       include: [
         { model: Salon, as: 'salon', attributes: ['id', 'name', 'logoUrl', 'address', 'phone'] },
@@ -319,9 +320,12 @@ const getMyAppointments = async (req, res, next) => {
         appointmentItemsInclude,
       ],
       order: [['date', 'DESC'], ['startTime', 'DESC']],
+      limit,
+      offset,
+      distinct: true,
     });
 
-    successResponse(res, appointments.map(serializeAppointment));
+    successResponse(res, rows.map(serializeAppointment), 200, paginationMeta(count, page, limit));
   } catch (error) {
     next(error);
   }
@@ -330,6 +334,7 @@ const getMyAppointments = async (req, res, next) => {
 // GET /appointments/salon/:salonId
 const getSalonAppointments = async (req, res, next) => {
   try {
+    const { page, limit, offset } = paginate(req.query.page, req.query.limit);
     // Sahiplik kontrolü: SALON_OWNER yalnızca kendi salonunu okuyabilir, ADMIN her salonu okur
     const salon = await Salon.findByPk(req.params.salonId, { attributes: ['id', 'ownerId'] });
     if (!salon) {
@@ -349,7 +354,7 @@ const getSalonAppointments = async (req, res, next) => {
     }
     if (req.query.status) where.status = req.query.status;
 
-    const appointments = await Appointment.findAll({
+    const { count, rows } = await Appointment.findAndCountAll({
       where,
       include: [
         { model: User, as: 'customer', attributes: ['id', 'fullName', 'phone', 'avatarUrl'] },
@@ -357,9 +362,12 @@ const getSalonAppointments = async (req, res, next) => {
         appointmentItemsInclude,
       ],
       order: [['date', 'ASC'], ['startTime', 'ASC']],
+      limit,
+      offset,
+      distinct: true,
     });
 
-    successResponse(res, appointments.map(serializeAppointment));
+    successResponse(res, rows.map(serializeAppointment), 200, paginationMeta(count, page, limit));
   } catch (error) {
     next(error);
   }
