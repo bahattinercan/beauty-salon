@@ -12,20 +12,11 @@ import '../../../../core/theme/theme_provider.dart';
 import '../../../auth/data/auth_provider.dart';
 import '../../../notifications/presentation/screens/notification_settings_screen.dart';
 import '../widgets/delete_salon_dialog.dart';
+import '../widgets/working_hours_sheet.dart';
 import '../../../salon/data/salon_provider.dart';
 
-String _dayName(String key, S s) {
-  switch (key) {
-    case 'monday': return s.monday;
-    case 'tuesday': return s.tuesday;
-    case 'wednesday': return s.wednesday;
-    case 'thursday': return s.thursday;
-    case 'friday': return s.friday;
-    case 'saturday': return s.saturday;
-    case 'sunday': return s.sunday;
-    default: return key;
-  }
-}
+/// Gün adı eşlemesi `working_hours_sheet.dart`ta tek yerde durur (#9).
+String _dayName(String key, S s) => workingDayLabel(key, s);
 
 class SalonProfileScreen extends ConsumerWidget {
   const SalonProfileScreen({super.key});
@@ -313,7 +304,7 @@ class SalonProfileScreen extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => _WorkingHoursSheet(salon: salon, ref: ref),
+      builder: (ctx) => WorkingHoursSheet(salon: salon),
     );
   }
 
@@ -826,205 +817,6 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _WorkingHoursSheet extends StatefulWidget {
-  final SalonInfo? salon;
-  final WidgetRef ref;
-  const _WorkingHoursSheet({required this.salon, required this.ref});
-
-  @override
-  State<_WorkingHoursSheet> createState() => _WorkingHoursSheetState();
-}
-
-class _WorkingHoursSheetState extends State<_WorkingHoursSheet> {
-  late Map<String, WorkingDay> _hours;
-  bool _saving = false;
-  /// #22 — kapanış açılıştan önce/saat eşitse gösterilen alan hatası.
-  String? _hoursError;
-
-  @override
-  void initState() {
-    super.initState();
-    _hours = {
-      for (final key in kDayKeys)
-        key: widget.salon?.workingHours[key] ?? WorkingDay.defaultOpen,
-    };
-  }
-
-  Future<void> _pickTime(String dayKey, bool isOpen) async {
-    final current = _hours[dayKey]!;
-    final parts = (isOpen ? current.open : current.close).split(':');
-    final initial = TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
-    final picked = await showTimePicker(context: context, initialTime: initial);
-    if (picked == null) return;
-    final formatted = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
-    setState(() {
-      _hours[dayKey] = WorkingDay(
-        open: isOpen ? formatted : current.open,
-        close: isOpen ? current.close : formatted,
-        isClosed: current.isClosed,
-      );
-    });
-  }
-
-  /// Açık günlerde kapanış açılıştan SONRA olmalı (HH:mm karşılaştırması).
-  String? _invalidDay(S s) {
-    for (final key in kDayKeys) {
-      final day = _hours[key]!;
-      if (day.isClosed) continue;
-      if (day.close.compareTo(day.open) <= 0) {
-        return s.workingHoursInvalid(_dayName(key, s));
-      }
-    }
-    return null;
-  }
-
-  Future<void> _save() async {
-    final s = S.of(context);
-    final invalid = _invalidDay(s);
-    setState(() => _hoursError = invalid);
-    if (invalid != null) return; // #22 — geçersiz saat aralığı kaydedilmez.
-
-    setState(() => _saving = true);
-    try {
-      await widget.ref.read(salonProvider.notifier).updateInfo({
-        'workingHours': {
-          for (final e in _hours.entries) e.key: e.value.toJson(),
-        },
-      });
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      if (mounted) {
-        final s = S.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(context).error),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final s = S.of(context);
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              margin: const EdgeInsets.only(top: 12),
-              width: 40, height: 4,
-              decoration: BoxDecoration(color: c.textHint, borderRadius: BorderRadius.circular(2)),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(s.editWorkingHours, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-                ],
-              ),
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: [
-                    ...kDayKeys.map((key) {
-                      final day = _hours[key]!;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 90,
-                              child: Text(_dayName(key, s), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                            ),
-                            Switch(
-                              value: !day.isClosed,
-                              activeThumbColor: c.primary,
-                              onChanged: (val) => setState(() {
-                                _hours[key] = WorkingDay(open: day.open, close: day.close, isClosed: !val);
-                              }),
-                            ),
-                            if (!day.isClosed) ...[
-                              const SizedBox(width: 4),
-                              _TimeChip(time: day.open, onTap: () => _pickTime(key, true)),
-                              const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 4),
-                                child: Text('-', style: TextStyle(fontWeight: FontWeight.bold)),
-                              ),
-                              _TimeChip(time: day.close, onTap: () => _pickTime(key, false)),
-                            ] else
-                              Padding(
-                                padding: const EdgeInsets.only(left: 8),
-                                child: Text(s.closed, style: TextStyle(color: c.textHint, fontSize: 13)),
-                              ),
-                          ],
-                        ),
-                      );
-                    }),
-                    if (_hoursError != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          _hoursError!,
-                          style: TextStyle(fontSize: 12, color: c.error),
-                        ),
-                      ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _saving ? null : _save,
-                        child: _saving
-                            ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.of(context).onPrimary))
-                            : Text(s.save),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TimeChip extends StatelessWidget {
-  final String time;
-  final VoidCallback onTap;
-  const _TimeChip({required this.time, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: c.secondary,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: c.primary.withValues(alpha: 0.4)),
-        ),
-        child: Text(time, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.primary)),
       ),
     );
   }
