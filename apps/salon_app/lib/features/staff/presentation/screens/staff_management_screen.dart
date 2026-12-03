@@ -208,13 +208,23 @@ class _StaffFormSheet extends ConsumerStatefulWidget {
   ConsumerState<_StaffFormSheet> createState() => _StaffFormSheetState();
 }
 
+/// #22 — telefon/email biçim kuralları (API'nin kabul ettiği biçimle uyumlu).
+final RegExp kPhonePattern = RegExp(r'^\+?[1-9]\d{9,14}$');
+final RegExp kEmailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
+
+/// Boşluk, tire ve parantezleri atarak telefonu karşılaştırılabilir hale getirir.
+String normalizePhone(String raw) => raw.replaceAll(RegExp(r'[\s()\-]'), '');
+
 class _StaffFormSheetState extends ConsumerState<_StaffFormSheet> {
+  final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _titleCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final Set<String> _selectedServiceIds = {};
   bool _saving = false;
+  /// Hizmet seçimi zorunluluğu yalnız kaydetmeye basınca gösterilir.
+  bool _servicesMissing = false;
 
   @override
   void initState() {
@@ -266,18 +276,41 @@ class _StaffFormSheetState extends ConsumerState<_StaffFormSheet> {
                 ],
               ),
             ),
-            SingleChildScrollView(
+            Flexible(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
+              child: Form(
+                key: _formKey,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextField(controller: _nameCtrl, decoration: InputDecoration(labelText: s.fullName, prefixIcon: const Icon(Icons.person_outline))),
+                  TextFormField(
+                    controller: _nameCtrl,
+                    decoration: InputDecoration(labelText: s.fullName, prefixIcon: const Icon(Icons.person_outline)),
+                    textInputAction: TextInputAction.next,
+                    validator: (value) => _validateName(s, value),
+                  ),
                   const SizedBox(height: 14),
-                  TextField(controller: _titleCtrl, decoration: InputDecoration(labelText: s.title, prefixIcon: const Icon(Icons.work_outline))),
+                  TextFormField(
+                    controller: _titleCtrl,
+                    decoration: InputDecoration(labelText: s.title, prefixIcon: const Icon(Icons.work_outline)),
+                    textInputAction: TextInputAction.next,
+                  ),
                   const SizedBox(height: 14),
-                  TextField(controller: _phoneCtrl, decoration: InputDecoration(labelText: s.phone, prefixIcon: const Icon(Icons.phone_outlined)), keyboardType: TextInputType.phone),
+                  TextFormField(
+                    controller: _phoneCtrl,
+                    decoration: InputDecoration(labelText: s.phone, prefixIcon: const Icon(Icons.phone_outlined)),
+                    keyboardType: TextInputType.phone,
+                    validator: (value) => _validatePhone(s, value),
+                  ),
                   const SizedBox(height: 14),
-                  TextField(controller: _emailCtrl, decoration: InputDecoration(labelText: s.emailFieldLabel, prefixIcon: const Icon(Icons.email_outlined)), keyboardType: TextInputType.emailAddress),
+                  TextFormField(
+                    controller: _emailCtrl,
+                    decoration: InputDecoration(labelText: s.emailFieldLabel, prefixIcon: const Icon(Icons.email_outlined)),
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (value) => _validateEmail(s, value),
+                  ),
                   const SizedBox(height: 20),
                   Text(s.servicesLabel, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.textSecondary)),
                   const SizedBox(height: 10),
@@ -313,6 +346,15 @@ class _StaffFormSheetState extends ConsumerState<_StaffFormSheet> {
                       }).toList(),
                     ),
                   ),
+                  // #22 — kaydetmeye basınca seçim yoksa alan altında hata görünür.
+                  if (_servicesMissing)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        s.staffServicesRequired,
+                        style: TextStyle(fontSize: 12, color: c.error),
+                      ),
+                    ),
                   const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,
@@ -325,16 +367,44 @@ class _StaffFormSheetState extends ConsumerState<_StaffFormSheet> {
                   ),
                   const SizedBox(height: 20),
                 ],
+                ),
               ),
-            ),
+            )),
           ],
         ),
       ),
     );
   }
 
+  String? _validateName(S s, String? value) {
+    final name = (value ?? '').trim();
+    if (name.isEmpty) return s.fullNameRequired;
+    if (name.length < 2) return s.nameMinLength;
+    return null;
+  }
+
+  String? _validatePhone(S s, String? value) {
+    final raw = (value ?? '').trim();
+    if (raw.isEmpty) return null; // opsiyonel
+    if (!kPhonePattern.hasMatch(normalizePhone(raw))) return s.phoneInvalid;
+    return null;
+  }
+
+  String? _validateEmail(S s, String? value) {
+    final raw = (value ?? '').trim();
+    if (raw.isEmpty) return null; // opsiyonel
+    if (!kEmailPattern.hasMatch(raw)) return s.emailInvalid;
+    return null;
+  }
+
   Future<void> _save() async {
-    if (_nameCtrl.text.trim().isEmpty) return;
+    // #22 — geçersiz form kaydetmez: ad/telefon/e-posta alan hataları görünür.
+    final fieldsValid = _formKey.currentState?.validate() ?? false;
+    final selectable = ref.read(servicesProvider).asData?.value.where((svc) => svc.isActive).toList() ?? const [];
+    final servicesValid = selectable.isEmpty || _selectedServiceIds.isNotEmpty;
+    setState(() => _servicesMissing = !servicesValid);
+    if (!fieldsValid || !servicesValid) return;
+
     setState(() => _saving = true);
     final data = {
       'fullName': _nameCtrl.text.trim(),

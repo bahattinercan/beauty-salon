@@ -847,6 +847,8 @@ class _WorkingHoursSheet extends StatefulWidget {
 class _WorkingHoursSheetState extends State<_WorkingHoursSheet> {
   late Map<String, WorkingDay> _hours;
   bool _saving = false;
+  /// #22 — kapanış açılıştan önce/saat eşitse gösterilen alan hatası.
+  String? _hoursError;
 
   @override
   void initState() {
@@ -873,7 +875,24 @@ class _WorkingHoursSheetState extends State<_WorkingHoursSheet> {
     });
   }
 
+  /// Açık günlerde kapanış açılıştan SONRA olmalı (HH:mm karşılaştırması).
+  String? _invalidDay(S s) {
+    for (final key in kDayKeys) {
+      final day = _hours[key]!;
+      if (day.isClosed) continue;
+      if (day.close.compareTo(day.open) <= 0) {
+        return s.workingHoursInvalid(_dayName(key, s));
+      }
+    }
+    return null;
+  }
+
   Future<void> _save() async {
+    final s = S.of(context);
+    final invalid = _invalidDay(s);
+    setState(() => _hoursError = invalid);
+    if (invalid != null) return; // #22 — geçersiz saat aralığı kaydedilmez.
+
     setState(() => _saving = true);
     try {
       await widget.ref.read(salonProvider.notifier).updateInfo({
@@ -962,6 +981,14 @@ class _WorkingHoursSheetState extends State<_WorkingHoursSheet> {
                         ),
                       );
                     }),
+                    if (_hoursError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          _hoursError!,
+                          style: TextStyle(fontSize: 12, color: c.error),
+                        ),
+                      ),
                     const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,

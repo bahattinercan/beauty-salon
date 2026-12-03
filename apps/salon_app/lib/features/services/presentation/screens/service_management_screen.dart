@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/l10n/error_text.dart';
+import '../../../../core/utils/number_parse.dart';
 import '../../../../core/widgets/state_view.dart';
 import '../../data/services_provider.dart';
 
@@ -204,7 +205,13 @@ class _ServiceFormSheet extends StatefulWidget {
   State<_ServiceFormSheet> createState() => _ServiceFormSheetState();
 }
 
+/// #22 — doğrulama sınırları (API'nin kabul ettiği aralıkla aynı).
+const int kServiceDurationMin = 5;
+const int kServiceDurationMax = 480;
+const double kServicePriceMin = 0;
+
 class _ServiceFormSheetState extends State<_ServiceFormSheet> {
+  final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _priceCtrl = TextEditingController();
   final _durationCtrl = TextEditingController();
@@ -262,12 +269,21 @@ class _ServiceFormSheetState extends State<_ServiceFormSheet> {
                 ],
               ),
             ),
-            SingleChildScrollView(
+            Flexible(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
+              child: Form(
+                key: _formKey,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextField(controller: _nameCtrl, decoration: InputDecoration(labelText: s.serviceName, prefixIcon: const Icon(Icons.spa_outlined))),
+                  TextFormField(
+                    controller: _nameCtrl,
+                    decoration: InputDecoration(labelText: s.serviceName, prefixIcon: const Icon(Icons.spa_outlined)),
+                    textInputAction: TextInputAction.next,
+                    validator: (value) => _validateName(s, value),
+                  ),
                   const SizedBox(height: 14),
                   categoriesAsync.when(
                     loading: () => const LinearProgressIndicator(minHeight: 2),
@@ -285,14 +301,33 @@ class _ServiceFormSheetState extends State<_ServiceFormSheet> {
                   ),
                   const SizedBox(height: 14),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: TextField(controller: _durationCtrl, decoration: InputDecoration(labelText: s.durationMin, prefixIcon: const Icon(Icons.timer_outlined)), keyboardType: TextInputType.number)),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _durationCtrl,
+                          decoration: InputDecoration(labelText: s.durationMin, prefixIcon: const Icon(Icons.timer_outlined)),
+                          keyboardType: TextInputType.number,
+                          validator: (value) => _validateDuration(s, value),
+                        ),
+                      ),
                       const SizedBox(width: 14),
-                      Expanded(child: TextField(controller: _priceCtrl, decoration: InputDecoration(labelText: s.priceLabel, prefixIcon: const Icon(Icons.attach_money)), keyboardType: TextInputType.number)),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _priceCtrl,
+                          decoration: InputDecoration(labelText: s.priceLabel, prefixIcon: const Icon(Icons.attach_money)),
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          validator: (value) => _validatePrice(s, value),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 14),
-                  TextField(controller: _descCtrl, decoration: InputDecoration(labelText: s.descriptionOptional), maxLines: 2),
+                  TextFormField(
+                    controller: _descCtrl,
+                    decoration: InputDecoration(labelText: s.descriptionOptional),
+                    maxLines: 2,
+                  ),
                   const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,
@@ -305,22 +340,56 @@ class _ServiceFormSheetState extends State<_ServiceFormSheet> {
                   ),
                   const SizedBox(height: 20),
                 ],
+                ),
               ),
-            ),
+            )),
           ],
         ),
       ),
     );
   }
 
+  /// Ad: zorunlu ve en az 2 karakter.
+  String? _validateName(S s, String? value) {
+    final name = (value ?? '').trim();
+    if (name.isEmpty) return s.nameRequired;
+    if (name.length < 2) return s.nameMinLength;
+    return null;
+  }
+
+  /// Süre: zorunlu, tam sayı, 5-480 dk. Eski `?? 30` sessiz varsayılanı kaldırıldı.
+  String? _validateDuration(S s, String? value) {
+    final raw = (value ?? '').trim();
+    if (raw.isEmpty) return s.durationRequired;
+    final parsed = int.tryParse(raw);
+    if (parsed == null || parsed < kServiceDurationMin || parsed > kServiceDurationMax) {
+      return s.durationRange(kServiceDurationMin, kServiceDurationMax);
+    }
+    return null;
+  }
+
+  /// Fiyat: zorunlu, negatif olamaz; virgül ondalık ayırıcı kabul edilir.
+  String? _validatePrice(S s, String? value) {
+    final raw = (value ?? '').trim();
+    if (raw.isEmpty) return s.priceRequired;
+    final parsed = parseDecimal(raw);
+    if (parsed == null || parsed.isNaN || parsed < kServicePriceMin) {
+      return s.priceInvalid(kServicePriceMin);
+    }
+    return null;
+  }
+
   Future<void> _save() async {
-    if (_nameCtrl.text.trim().isEmpty) return;
+    // #22 — geçersiz form kaydetmez ve istek atmaz.
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final duration = int.parse(_durationCtrl.text.trim());
+    final price = parseDecimal(_priceCtrl.text.trim())!;
     setState(() => _saving = true);
     final data = {
       'name': _nameCtrl.text.trim(),
       if (_selectedCategoryId != null) 'categoryId': _selectedCategoryId,
-      'durationMinutes': int.tryParse(_durationCtrl.text) ?? 30,
-      'price': double.tryParse(_priceCtrl.text) ?? 0,
+      'durationMinutes': duration,
+      'price': price,
       if (_descCtrl.text.trim().isNotEmpty) 'description': _descCtrl.text.trim(),
     };
     try {

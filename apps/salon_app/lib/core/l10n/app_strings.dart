@@ -61,6 +61,22 @@ class S {
   String get description      => isEn ? 'Description': 'Açıklama';
   String errorMsg(String msg) => '${isEn ? 'Error' : 'Hata'}: $msg';
 
+  // ── Form validation (#22) ──────────────────────────────────────────────────
+  String get nameRequired       => isEn ? 'Name is required'                       : 'Ad zorunlu';
+  String get nameMinLength      => isEn ? 'At least 2 characters'                  : 'En az 2 karakter';
+  String get durationRequired   => isEn ? 'Duration is required'                   : 'Süre zorunlu';
+  String durationRange(int min, int max) =>
+      isEn ? 'Whole number between $min and $max minutes' : '$min-$max dakika arasında tam sayı';
+  String get priceRequired      => isEn ? 'Price is required'                      : 'Fiyat zorunlu';
+  String priceInvalid(double min) => isEn
+      ? 'Enter a number greater than or equal to ${min.toStringAsFixed(0)}'
+      : '${min.toStringAsFixed(0)} veya daha büyük bir sayı girin';
+  String get phoneInvalid       => isEn ? 'Enter a valid phone (e.g. +905551112233)' : 'Geçerli bir telefon girin (ör. +905551112233)';
+  String get staffServicesRequired => isEn ? 'Select at least one service'         : 'En az bir hizmet seçin';
+  String workingHoursInvalid(String day) => isEn
+      ? 'Closing time must be after opening time ($day).'
+      : 'Kapanış saati açılıştan sonra olmalı ($day).';
+
   // ── Notifications (#21) ────────────────────────────────────────────────────
   String get notificationsTitle     => isEn ? 'Notifications'              : 'Bildirimler';
   String get markAllRead            => isEn ? 'Mark all as read'           : 'Tümünü okundu işaretle';
