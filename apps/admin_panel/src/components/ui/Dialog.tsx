@@ -6,6 +6,27 @@ import { cx } from '@/lib/cx';
 import Button from '@/components/ui/Button';
 import { useI18n } from '@/providers/LocaleProvider';
 
+/**
+ * #42 — odak geri verme. Panel kapandığında odak `<body>`'ye düşerse klavye/
+ * ekran okuyucu kullanıcısı sayfanın başından yeniden sekmeye başlar (WCAG 2.4.3).
+ * Bu yüzden açan kontrol açılış anında saklanır, kapanışta geri odaklanır.
+ *
+ * Tetikleyici satır silinmişse (ör. kategori silindi) kontrol DOM'dan çıkmış olur:
+ * o durumda belgelenmiş yedek hedef sayfanın `<main>` bölgesidir. `<main>` doğal
+ * bir odak hedefi değildir, bu yüzden (yoksa) `tabindex="-1"` eklenir ve kalıcı
+ * bırakılır — programatik odaklanabilirlik sekme sırasına girmez.
+ */
+function restoreFocus(opener: HTMLElement | null): void {
+  if (opener && opener.isConnected) {
+    opener.focus({ preventScroll: true });
+    return;
+  }
+  const fallback = document.querySelector<HTMLElement>('main, [role="main"]');
+  if (!fallback) return;
+  if (!fallback.hasAttribute('tabindex')) fallback.setAttribute('tabindex', '-1');
+  fallback.focus({ preventScroll: true });
+}
+
 /** categories sayfasındaki satır içi modalin erişilebilir hâli. */
 export default function Dialog({
   open,
@@ -23,7 +44,23 @@ export default function Dialog({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const { t } = useI18n();
+
+  /**
+   * Açan kontrolü yalnız `open` değişiminde yakala/geri ver: `onClose` kimliği her
+   * render'da değişebilir (satır içi ok fonksiyonları), ona bağlanırsa effect her
+   * tuş vuruşunda temizlenip odağı açana geri atardı.
+   */
+  useEffect(() => {
+    if (!open) return;
+    openerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      restoreFocus(openerRef.current);
+      openerRef.current = null;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -74,6 +111,7 @@ export default function Dialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        tabIndex={-1}
         className={cx(
           'relative mx-auto my-4 w-full rounded-card border border-border bg-surface shadow-raised',
           width

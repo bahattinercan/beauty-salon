@@ -7,7 +7,7 @@
  * Kilit geri bırakılmazsa modal kapandıktan sonra sayfa kaydırılamaz kalır.
  */
 import { describe, expect, test, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import Dialog from '@/components/ui/Dialog';
@@ -23,7 +23,7 @@ function renderDialog(props: Partial<React.ComponentProps<typeof Dialog>> = {}) 
 }
 
 import LocaleProvider from '@/providers/LocaleProvider';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 /**
  * Bileşen kendi sabit metinlerini sözlükten (`ui.*`) basar; testler bugünkü
@@ -132,5 +132,112 @@ describe('Dialog — açıkken', () => {
     closeX.focus();
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(save);
+  });
+});
+
+/**
+ * #42 — odak geri verme. Panel `open=false` olduğunda unmount edilir; odak
+ * açan kontrole dönmezse kullanıcı sayfanın başına düşer. Aynı zamanda `onClose`
+ * kimliği değişince (satır içi ok fonksiyonu) odak ERKEN geri verilmemelidir:
+ * her tuş vuruşunda odak açana kaçarsa form kullanılamaz hale gelirdi.
+ */
+describe('Dialog — odak geri verme (#42)', () => {
+  function ToggleHarness() {
+    const [open, setOpen] = useState(false);
+    return (
+      <main>
+        <button type="button" onClick={() => setOpen(true)}>
+          Pasife al
+        </button>
+        <Dialog open={open} onClose={() => setOpen(false)} title="Onay">
+          <input aria-label="Kategori adı" />
+        </Dialog>
+      </main>
+    );
+  }
+
+  function RemovableRowHarness({ open, hasRow }: { open: boolean; hasRow: boolean }) {
+    return (
+      <main>
+        {hasRow ? <button type="button">Sil</button> : <span>satır silindi</span>}
+        <Dialog open={open} onClose={() => {}} title="Kategoriyi sil">
+          {null}
+        </Dialog>
+      </main>
+    );
+  }
+
+  test('kapanınca odak açan kontrole döner', async () => {
+    const user = userEvent.setup();
+    renderTr(<ToggleHarness />);
+
+    const trigger = screen.getByRole('button', { name: 'Pasife al' });
+    trigger.focus();
+    await user.click(trigger);
+
+    expect(screen.getByRole('dialog', { name: 'Onay' })).toBeTruthy();
+    expect(document.activeElement).not.toBe(trigger);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  test('açan satır DOM\'dan çıktıysa odak <main> bölgesine düşer, <body>\'ye değil', () => {
+    const { rerender } = renderTr(<RemovableRowHarness open={false} hasRow />);
+    const trigger = screen.getByRole('button', { name: 'Sil' });
+    trigger.focus();
+
+    // Aç: odak paneline taşınır, açan kontrol ref'e alınır.
+    rerender(
+      <LocaleProvider initialMode="tr">
+        <RemovableRowHarness open hasRow />
+      </LocaleProvider>
+    );
+    expect(screen.getByRole('dialog', { name: 'Kategoriyi sil' })).toBeTruthy();
+
+    // Satırı kaldır, sonra kapat: açan kontrol artık DOM'da değil.
+    rerender(
+      <LocaleProvider initialMode="tr">
+        <RemovableRowHarness open hasRow={false} />
+      </LocaleProvider>
+    );
+    rerender(
+      <LocaleProvider initialMode="tr">
+        <RemovableRowHarness open={false} hasRow={false} />
+      </LocaleProvider>
+    );
+
+    const main = screen.getByRole('main');
+    expect(document.activeElement).toBe(main);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  test('onClose kimliği değişse de odak panel açıkken geri verilmez', () => {
+    const { rerender } = renderTr(
+      <Dialog open onClose={() => {}} title="Kategori düzenle">
+        <input aria-label="Kategori adı" />
+      </Dialog>
+    );
+    const dialog = screen.getByRole('dialog');
+
+    rerender(
+      <LocaleProvider initialMode="tr">
+        <Dialog open onClose={() => {}} title="Kategori düzenle">
+          <input aria-label="Kategori adı" />
+        </Dialog>
+      </LocaleProvider>
+    );
+
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  test('panel tabindex=-1 taşır: odaklanabilir çocuk yoksa da odak paneline düşer', () => {
+    renderTr(
+      <Dialog open onClose={() => {}} title="Boş panel">
+        {null}
+      </Dialog>
+    );
+    expect(screen.getByRole('dialog').getAttribute('tabindex')).toBe('-1');
   });
 });
