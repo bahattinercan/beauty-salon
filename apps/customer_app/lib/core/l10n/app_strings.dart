@@ -5,10 +5,25 @@ class S {
   final String lang;
   const S._(this.lang);
 
+  /// Bağlam dışı katmanlar için (ör. `Failure` metni üreten extension'lar):
+  /// test ve widget dışı kod bu kurucuyla belirli bir dil seçebilir.
+  const S.forLanguage(this.lang);
+
+  /// Son `S.of(context)` çağrısında çözülen dil. Ekranlar her build'de
+  /// `S.of(context)` çağırdığı için `BuildContext` taşımayan katmanlar
+  /// (bkz. `error_extensions.displayMessage`) aynı dili görür (#40).
+  static String _currentLang = 'tr';
+  static S get current => S._(_currentLang);
+
   static S of(BuildContext context) {
     final code = Localizations.localeOf(context).languageCode;
+    _currentLang = code;
     return S._(code);
   }
+
+  /// Yalnız testlerde: statik varsayılanı sıfırlar.
+  @visibleForTesting
+  static void resetCurrentLanguage() => _currentLang = 'tr';
 
   bool get isEn => lang == 'en';
 
@@ -383,4 +398,36 @@ class S {
 
   // ── Home (error states) ────────────────────────────────────────────────────
   String get homeLoadFailed     => isEn ? 'Could not load salons'     : 'Salonlar yüklenemedi';
+
+  // ── Failure metinleri (#40) ────────────────────────────────────────────────
+  // Hata türü → kullanıcı metni eşlemesi `core/extensions/error_extensions.dart`.
+  String get failureNetwork        => isEn ? 'No internet connection'      : 'İnternet bağlantısı yok';
+  String get failureUnauthorized   => isEn ? 'Your session has expired'     : 'Oturum süresi doldu';
+  String get failureLocation       => isEn ? 'Could not get your location'  : 'Konum alınamadı';
+  String get failureLocationDenied => isEn ? 'Location permission denied'   : 'Konum izni reddedildi';
+  String get failureImagePick      => isEn ? 'Could not select the photo'   : 'Fotoğraf seçilemedi';
+  String get failureCache          => isEn ? 'Saved data could not be read' : 'Kaydedilmiş veri okunamadı';
+  String get failureServer         => isEn ? 'Something went wrong'         : 'Bir şeyler ters gitti';
+
+  // ── Göreli zaman (#40) ─────────────────────────────────────────────────────
+  // Kullanım: `createdAt.timeAgo(S.of(context))`.
+  String get timeToday             => isEn ? 'Today'                        : 'Bugün';
+  String timeDaysAgo(int days)     => isEn
+      ? (days == 1 ? '1 day ago' : '$days days ago')
+      : '$days gün önce';
+  String timeWeeksAgo(int weeks)   => isEn
+      ? (weeks == 1 ? '1 week ago' : '$weeks weeks ago')
+      : '$weeks hafta önce';
+  String timeMonthsAgo(int months) => isEn
+      ? (months == 1 ? '1 month ago' : '$months months ago')
+      : '$months ay önce';
+
+  // ── Yerel randevu hatırlatıcısı (#40) ─────────────────────────────────────
+  String get reminderChannelName   => isEn ? 'Appointment reminders'        : 'Randevu Hatırlatıcısı';
+  String get reminderTitle         => isEn
+      ? 'Your appointment is coming up'
+      : 'Randevunuz yaklaşıyor';
+  String reminderBody(String salonName, String serviceName) => isEn
+      ? '$salonName — your $serviceName appointment is in 1 hour!'
+      : '$salonName — $serviceName randevunuz 1 saat sonra!';
 }

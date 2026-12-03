@@ -1,3 +1,5 @@
+import 'package:customer_app/core/extensions/datetime_extensions.dart';
+import 'package:customer_app/core/l10n/app_strings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:customer_app/features/salon_detail/data/models/salon_detail_model.dart';
 
@@ -40,7 +42,7 @@ void main() {
       }).toEntity();
 
       expect(entity.images.length, 1);
-      expect(entity.timeAgo, isNotEmpty);
+      expect(entity.createdAtDate?.timeAgo(S.current), isNotEmpty);
     });
   });
 }

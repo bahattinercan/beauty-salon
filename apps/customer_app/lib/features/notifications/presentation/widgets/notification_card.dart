@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/extensions/datetime_extensions.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../domain/entities/notification_item.dart';
 
@@ -94,7 +95,7 @@ class NotificationCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        notification.timeAgo,
+                        notification.createdAtDate?.timeAgo(s) ?? '',
                         style: TextStyle(fontSize: 11, color: colors.textHint),
                       ),
                     ],

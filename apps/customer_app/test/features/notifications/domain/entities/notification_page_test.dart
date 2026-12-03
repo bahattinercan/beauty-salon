@@ -1,3 +1,5 @@
+import 'package:customer_app/core/extensions/datetime_extensions.dart';
+import 'package:customer_app/core/l10n/app_strings.dart';
 import 'package:customer_app/features/notifications/domain/entities/notification_item.dart';
 import 'package:customer_app/features/notifications/domain/entities/notification_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,7 +44,7 @@ void main() {
       expect(updated.title, n1.title);
     });
 
-    test('createdAt parse edilemiyorsa timeAgo boş döner', () {
+    test('createdAt parse edilemiyorsa göreli zaman boş kalır', () {
       const bad = NotificationItem(
         id: '1',
         title: 't',
@@ -52,7 +54,8 @@ void main() {
       );
 
       expect(bad.createdAtDate, isNull);
-      expect(bad.timeAgo, '');
+      // #40 — metin presentation'da üretilir; parse edilemeyen tarih boş döner.
+      expect(bad.createdAtDate?.timeAgo(S.current) ?? '', '');
     });
   });
 

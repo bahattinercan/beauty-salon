@@ -2,11 +2,15 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest_all.dart' as tz;
 
+import '../l10n/app_strings.dart';
+
 class NotificationService {
   static final _plugin = FlutterLocalNotificationsPlugin();
 
-  static const _channelId = 'appointments_reminder';
-  static const _channelName = 'Randevu Hatırlatıcısı';
+  /// Kanal adı Android'de kanal ilk oluşturulduğunda sabitlenir; dil
+  /// değişince eski ad kalmasın diye kanal **dile göre** ayrı açılır (#40).
+  static String channelIdFor(String languageCode) =>
+      'appointments_reminder_$languageCode';
 
   /// Planlama ve iptal AYNI türetimi kullanmalı: iki farklı id hesabı, iptal
   /// edilen randevunun hatırlatıcısını silmemek demek (#33).
@@ -47,11 +51,14 @@ class NotificationService {
         ?.requestPermissions(alert: true, badge: true, sound: true);
   }
 
+  /// Kanal adı, başlık ve gövde planlama anında **çağıranın dilinden** gelir
+  /// (`texts`): uygulama dili ile bildirim dili ayrışmaz (#40).
   static Future<void> scheduleAppointmentReminder({
     required String appointmentId,
     required String salonName,
     required String serviceName,
     required DateTime appointmentDateTime,
+    required S texts,
   }) async {
     final reminderTime = appointmentDateTime.subtract(const Duration(hours: 1));
     if (reminderTime.isBefore(DateTime.now())) return;
@@ -60,14 +67,14 @@ class NotificationService {
     // "neden soruyorsun" bağlamı ortada.
     await ensurePermissions();
 
-    const details = NotificationDetails(
+    final details = NotificationDetails(
       android: AndroidNotificationDetails(
-        _channelId,
-        _channelName,
+        channelIdFor(texts.lang),
+        texts.reminderChannelName,
         importance: Importance.high,
         priority: Priority.high,
       ),
-      iOS: DarwinNotificationDetails(
+      iOS: const DarwinNotificationDetails(
         presentAlert: true,
         presentBadge: true,
         presentSound: true,
@@ -76,8 +83,8 @@ class NotificationService {
 
     await _plugin.zonedSchedule(
       reminderIdFor(appointmentId),
-      'Randevunuz yaklaşıyor',
-      '$salonName — $serviceName randevunuz 1 saat sonra!',
+      texts.reminderTitle,
+      texts.reminderBody(salonName, serviceName),
       tz.TZDateTime.from(reminderTime, tz.local),
       details,
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/extensions/datetime_extensions.dart';
+import '../../../../core/extensions/error_extensions.dart';
 import '../../../../core/widgets/h_scroll.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -33,7 +35,7 @@ class MyReviewsScreen extends ConsumerWidget {
       body: reviewsAsync.when(
         loading: () => const SkeletonList(count: 3, itemHeight: 110),
         error: (e, _) => ErrorState(
-          message: '${s.reviewsLoadFailed}: $e',
+          message: '${s.reviewsLoadFailed}: ${e.localizedMessage(context)}',
           onRetry: () => ref.invalidate(myReviewsProvider),
         ),
         data: (reviews) {
@@ -105,7 +107,7 @@ class _ReviewCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(review.salonName, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                        Text(review.timeAgo, style: TextStyle(fontSize: 11, color: colors.textHint)),
+                        Text(review.createdAt.timeAgo(s), style: TextStyle(fontSize: 11, color: colors.textHint)),
                       ],
                     ),
                   ),

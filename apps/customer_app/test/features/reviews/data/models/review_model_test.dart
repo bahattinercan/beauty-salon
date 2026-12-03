@@ -1,3 +1,5 @@
+import 'package:customer_app/core/extensions/datetime_extensions.dart';
+import 'package:customer_app/core/l10n/app_strings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:customer_app/features/reviews/data/models/review_model.dart';
 
@@ -53,7 +55,7 @@ void main() {
 
       expect(entity.images.length, 1);
       expect(entity.salonReply, 'Teşekkürler');
-      expect(entity.timeAgo, isNotEmpty);
+      expect(entity.createdAt.timeAgo(S.current), isNotEmpty);
     });
   });
 }

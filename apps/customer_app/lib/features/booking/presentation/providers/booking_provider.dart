@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/extensions/error_extensions.dart';
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../appointments/presentation/providers/appointments_provider.dart';
 import '../../../salon_detail/domain/entities/salon_detail.dart';
@@ -246,7 +247,10 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
   }
 
   /// Başarılıysa appointment id döner, hata durumunda null.
-  Future<String?> submit(String note) async {
+  ///
+  /// `texts` hatırlatma bildiriminin dilini belirler: planlama anında hangi dil
+  /// ekranda açıksa bildirim de o dilde kurulur (#40).
+  Future<String?> submit(String note, {required S texts}) async {
     final s = _current;
     if (s == null) return null;
     final services = s.services;
@@ -267,7 +271,11 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
     return result.fold(
       (failure) {
         final cur = _current;
-        if (cur != null) state = AsyncData(cur.copyWith(error: failure.message, submitting: false));
+        if (cur != null) {
+          state = AsyncData(
+            cur.copyWith(error: failure.localizedIn(texts), submitting: false),
+          );
+        }
         return null;
       },
       (appointmentId) async {
@@ -290,6 +298,7 @@ class BookingNotifier extends AsyncNotifier<BookingState> {
           salonName: s.salon.name,
           serviceName: s.servicesLabel,
           appointmentDateTime: appointmentDateTime,
+          texts: texts,
         );
 
         return appointmentId;

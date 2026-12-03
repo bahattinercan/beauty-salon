@@ -36,6 +36,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
   Future<void> _onNext() async {
     final notifier = _notifier();
+    final s = S.of(context);
     final state = ref.read(bookingProvider(widget.salonId)).asData?.value;
     if (state == null) return;
 
@@ -46,7 +47,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       return;
     }
 
-    final appointmentId = await notifier.submit(_noteController.text);
+    final appointmentId = await notifier.submit(_noteController.text, texts: s);
     if (appointmentId != null && mounted) _showSuccessDialog();
   }
 
@@ -143,7 +144,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
     return bookingAsync.when(
       loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
-      error: (e, _) => Scaffold(body: Center(child: Text('${s.error}: ${e.displayMessage}'))),
+      error: (e, _) => Scaffold(body: Center(child: Text('${s.error}: ${e.localizedMessage(context)}'))),
       data: (state) => Scaffold(
         backgroundColor: colors.background,
         appBar: AppBar(

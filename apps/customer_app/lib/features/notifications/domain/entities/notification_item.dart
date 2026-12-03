@@ -1,5 +1,3 @@
-import '../../../../core/extensions/datetime_extensions.dart';
-
 /// Bildirim. `type` backend ENUM'undan gelir: APPOINTMENT, REVIEW, ORDER, SYSTEM.
 /// Domain katmanı l10n ve Flutter'a erişemez → ikon/etiket eşlemesi
 /// presentation'da yapılır (CLAUDE.md §2).
@@ -22,9 +20,9 @@ class NotificationItem {
     required this.createdAt,
   });
 
+  /// Göreli zaman metni presentation'da üretilir: `createdAtDate?.timeAgo(s)`.
+  /// Domain katmanı l10n/Flutter'a bağımlı kalmaz (#40).
   DateTime? get createdAtDate => DateTime.tryParse(createdAt);
-
-  String get timeAgo => createdAtDate?.timeAgoTr ?? '';
 
   NotificationItem copyWith({bool? isRead}) => NotificationItem(
         id: id,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/extensions/datetime_extensions.dart';
 import '../../../../core/widgets/h_scroll.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
@@ -13,6 +14,7 @@ class ReviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final s = S.of(context);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -54,7 +56,8 @@ class ReviewCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Text(review.timeAgo, style: TextStyle(fontSize: 11, color: colors.textHint)),
+                Text(review.createdAtDate?.timeAgo(s) ?? '',
+                    style: TextStyle(fontSize: 11, color: colors.textHint)),
               ],
             ),
             const SizedBox(height: 10),

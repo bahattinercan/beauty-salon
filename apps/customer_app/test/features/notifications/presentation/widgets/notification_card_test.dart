@@ -1,6 +1,7 @@
 import 'package:customer_app/features/notifications/domain/entities/notification_item.dart';
 import 'package:customer_app/features/notifications/presentation/widgets/notification_card.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -12,9 +13,22 @@ void main() {
     createdAt: '2026-01-12T14:30:00Z',
   );
 
-  Future<void> pump(WidgetTester tester, {required bool unread, VoidCallback? onTap}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    required bool unread,
+    VoidCallback? onTap,
+    Locale locale = const Locale('en'),
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
+        // #40 — göreli zaman artık dile bağlı: varsayılan yerel 'en'.
+        locale: locale,
+        supportedLocales: const [Locale('tr'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         home: Scaffold(
           body: NotificationCard(
             notification: unread ? n : n.copyWith(isRead: true),
@@ -50,7 +64,15 @@ void main() {
       await pump(tester, unread: false);
 
       expect(find.text('Appointment'), findsOneWidget);
-      expect(find.textContaining('ay önce'), findsOneWidget);
+      // İngilizce yerelde göreli zaman da İngilizce (#40).
+      expect(find.textContaining('ago'), findsOneWidget);
+      expect(find.textContaining('önce'), findsNothing);
+    });
+
+    testWidgets('Türkçe yerelde göreli zaman Türkçe kalır', (tester) async {
+      await pump(tester, unread: false, locale: const Locale('tr'));
+
+      expect(find.textContaining('önce'), findsOneWidget);
     });
   });
 }

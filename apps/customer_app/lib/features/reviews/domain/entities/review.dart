@@ -1,5 +1,3 @@
-import '../../../../core/extensions/datetime_extensions.dart';
-
 class Review {
   final String id;
   final String salonId;
@@ -22,7 +20,4 @@ class Review {
     required this.createdAt,
     this.images = const [],
   });
-
-  /// Türkçe göreli zaman ("22h" yerine "Bugün"/"3 gün önce").
-  String get timeAgo => createdAt.timeAgoTr;
 }

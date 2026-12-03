@@ -1,5 +1,4 @@
 import '../../../../core/extensions/string_extensions.dart';
-import '../../../../core/extensions/datetime_extensions.dart';
 
 class SalonDetailService {
   final String id;
@@ -65,7 +64,8 @@ class SalonReview {
     this.images = const [],
   });
 
-  String get timeAgo => DateTime.tryParse(createdAt)?.timeAgoTr ?? '';
+  /// Göreli zaman metni presentation'da üretilir: `createdAtDate?.timeAgo(s)` (#40).
+  DateTime? get createdAtDate => DateTime.tryParse(createdAt);
 }
 
 class WorkingHoursRow {
