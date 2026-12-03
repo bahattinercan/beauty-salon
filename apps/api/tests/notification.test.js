@@ -506,4 +506,174 @@ describe('Notification API', () => {
       await ownerNotif.destroy();
     });
   });
+
+  // ==================== Olay bildirimleri (#4) ====================
+
+  describe('Event notifications (#4)', () => {
+    const { notifySalonOwner, NOTIFICATION_EVENTS } = require('../src/utils/notificationEvents');
+
+    // Randevu +7 gün: seed randevularıyla çakışmayan gelecek tarih.
+    const futureDate = () => {
+      const date = new Date();
+      date.setDate(date.getDate() + 7);
+      return date.toISOString().split('T')[0];
+    };
+
+    const appointments = (startTime) =>
+      supertest(app)
+        .post('/api/v1/appointments')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({
+          salonId: data.salons.salon1.id,
+          staffId: data.staff.staff1.id,
+          serviceIds: [data.services.service1.id],
+          date: futureDate(),
+          startTime,
+        });
+
+    const notificationsFor = async (userId, event) => {
+      const rows = await Notification.findAll({ where: { userId } });
+      return rows.filter((row) => row.data && row.data.event === event);
+    };
+
+    it('yeni randevu salon sahibine TEK bildirim yazar', async () => {
+      const res = await appointments('10:00');
+      expect(res.status).to.equal(201);
+      const appointmentId = res.body.data.id;
+
+      const created = (await notificationsFor(owner1.id, NOTIFICATION_EVENTS.APPOINTMENT_CREATED))
+        .filter((row) => row.data.eventId === appointmentId);
+
+      expect(created).to.have.length(1);
+      expect(created[0].type).to.equal('APPOINTMENT');
+      expect(created[0].isRead).to.equal(false);
+      expect(created[0].data.customerName).to.equal(customer.fullName);
+      expect(created[0].data.appointmentId).to.equal(appointmentId);
+
+      // Alıcı yalnız salon sahibi: müşteri ve diğer salon sahibi bildirim almaz.
+      const forCustomer = (await notificationsFor(customer.id, NOTIFICATION_EVENTS.APPOINTMENT_CREATED))
+        .filter((row) => row.data.eventId === appointmentId);
+      expect(forCustomer).to.have.length(0);
+
+      const forOtherOwner = (await notificationsFor(owner2.id, NOTIFICATION_EVENTS.APPOINTMENT_CREATED))
+        .filter((row) => row.data.eventId === appointmentId);
+      expect(forOtherOwner).to.have.length(0);
+    });
+
+    it('bildirim merkezi bu kaydı okunmamış olarak listeler', async () => {
+      const res = await appointments('11:00');
+      const appointmentId = res.body.data.id;
+
+      const list = await supertest(app)
+        .get('/api/v1/notifications')
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .query({ type: 'APPOINTMENT' });
+
+      expect(list.status).to.equal(200);
+      const item = list.body.data.data.find((n) => n.data && n.data.eventId === appointmentId);
+      expect(item).to.not.equal(undefined);
+      expect(item.isRead).to.equal(false);
+    });
+
+    it('ayni olay ayni aliciya ikinci kez yazılmaz', async () => {
+      const payload = {
+        salon: data.salons.salon1,
+        event: NOTIFICATION_EVENTS.APPOINTMENT_CREATED,
+        eventId: 'event-dup-1',
+        title: 'Yeni randevu',
+        body: 'Yinelenen olay testi',
+      };
+
+      const first = await notifySalonOwner(payload);
+      const second = await notifySalonOwner(payload);
+
+      expect(first).to.not.equal(null);
+      expect(second).to.equal(null);
+
+      const rows = (await notificationsFor(owner1.id, NOTIFICATION_EVENTS.APPOINTMENT_CREATED))
+        .filter((row) => row.data.eventId === 'event-dup-1');
+      expect(rows).to.have.length(1);
+    });
+
+    it('müşteri iptali salon sahibine bildirim yazar, ikinci iptal yazmaz', async () => {
+      const created = await appointments('12:00');
+      const appointmentId = created.body.data.id;
+
+      const cancelPath = `/api/v1/appointments/${appointmentId}/cancel`;
+      const first = await supertest(app)
+        .patch(cancelPath)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({ reason: 'Planım değişti' });
+      expect(first.status).to.equal(200);
+
+      const afterFirst = (await notificationsFor(owner1.id, NOTIFICATION_EVENTS.APPOINTMENT_CANCELLED))
+        .filter((row) => row.data.eventId === appointmentId);
+      expect(afterFirst).to.have.length(1);
+      expect(afterFirst[0].data.reason).to.equal('Planım değişti');
+
+      // Aynı olay ikinci kez iptal edilemez: yeni bildirim de oluşmaz.
+      const second = await supertest(app)
+        .patch(cancelPath)
+        .set('Authorization', `Bearer ${customerToken}`);
+      expect(second.status).to.equal(400);
+
+      const afterSecond = (await notificationsFor(owner1.id, NOTIFICATION_EVENTS.APPOINTMENT_CANCELLED))
+        .filter((row) => row.data.eventId === appointmentId);
+      expect(afterSecond).to.have.length(1);
+    });
+
+    it('salon sahibinin kendi iptali bildirim üretmez, admin iptali üretir', async () => {
+      const byOwner = await appointments('13:00');
+      const ownerCancel = await supertest(app)
+        .patch(`/api/v1/appointments/${byOwner.body.data.id}/status`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ status: 'CANCELLED' });
+      expect(ownerCancel.status).to.equal(200);
+
+      const ownerRows = (await notificationsFor(owner1.id, NOTIFICATION_EVENTS.APPOINTMENT_CANCELLED))
+        .filter((row) => row.data.eventId === byOwner.body.data.id);
+      expect(ownerRows).to.have.length(0);
+
+      const byAdmin = await appointments('14:00');
+      const adminCancel = await supertest(app)
+        .patch(`/api/v1/appointments/${byAdmin.body.data.id}/status`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'CANCELLED' });
+      expect(adminCancel.status).to.equal(200);
+
+      const adminRows = (await notificationsFor(owner1.id, NOTIFICATION_EVENTS.APPOINTMENT_CANCELLED))
+        .filter((row) => row.data.eventId === byAdmin.body.data.id);
+      expect(adminRows).to.have.length(1);
+    });
+
+    it('yeni yorum salon sahibine TEK bildirim yazar', async () => {
+      const { Appointment } = require('../src/models');
+      const past = new Date();
+      past.setDate(past.getDate() - 3);
+      const appointment = await Appointment.create({
+        customerId: customer.id,
+        salonId: data.salons.salon1.id,
+        staffId: data.staff.staff1.id,
+        serviceId: data.services.service1.id,
+        date: past.toISOString().split('T')[0],
+        startTime: '09:00:00',
+        endTime: '09:45:00',
+        status: 'COMPLETED',
+      });
+
+      const res = await supertest(app)
+        .post('/api/v1/reviews')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({ appointmentId: appointment.id, rating: 5, comment: 'Harika bir deneyim' });
+      expect(res.status).to.equal(201);
+
+      const rows = (await notificationsFor(owner1.id, NOTIFICATION_EVENTS.REVIEW_CREATED))
+        .filter((row) => row.data.eventId === res.body.data.id);
+
+      expect(rows).to.have.length(1);
+      expect(rows[0].type).to.equal('REVIEW');
+      expect(rows[0].data.rating).to.equal(5);
+      expect(rows[0].data.customerName).to.equal(customer.fullName);
+    });
+  });
 });

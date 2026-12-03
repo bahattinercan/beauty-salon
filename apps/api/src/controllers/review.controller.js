@@ -1,6 +1,7 @@
 const { sequelize } = require('../config/database');
 const { Review, Appointment, Salon, User, Service } = require('../models');
 const { successResponse, paginate, paginatedResponse, paginationMeta } = require('../utils/helpers');
+const { NOTIFICATION_EVENTS, notifySalonOwner } = require('../utils/notificationEvents');
 
 // POST /reviews
 const create = async (req, res, next) => {
@@ -61,6 +62,25 @@ const create = async (req, res, next) => {
       include: [
         { model: User, as: 'customer', attributes: ['id', 'fullName', 'avatarUrl'] },
       ],
+    });
+
+    // #4 — yeni yorum olayı: salon sahibine tek bildirim.
+    const salon = await Salon.findByPk(appointment.salonId);
+    const customerName = result.customer ? result.customer.fullName : '';
+    await notifySalonOwner({
+      salon,
+      actorId: req.user.id,
+      event: NOTIFICATION_EVENTS.REVIEW_CREATED,
+      eventId: result.id,
+      title: 'Yeni yorum',
+      body: `${customerName} salona ${rating} yıldız verdi`,
+      data: {
+        reviewId: result.id,
+        appointmentId,
+        customerName,
+        rating,
+        comment: comment || null,
+      },
     });
 
     successResponse(res, result, 201);

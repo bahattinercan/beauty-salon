@@ -3,6 +3,7 @@ const { sequelize } = require('../config/database');
 const { Appointment, AppointmentService, Service, Staff, Salon, StaffService, User } = require('../models');
 const { successResponse, paginate, paginationMeta } = require('../utils/helpers');
 const { serializeAppointment, appointmentItemsInclude } = require('../utils/appointmentSerializer');
+const { NOTIFICATION_EVENTS, notifySalonOwner } = require('../utils/notificationEvents');
 
 const MAX_SERVICES_PER_APPOINTMENT = 5;
 
@@ -211,6 +212,27 @@ const create = async (req, res, next) => {
     });
 
     const result = await Appointment.findByPk(appointmentId, { include: appointmentIncludes() });
+
+    // #4 — yeni randevu olayı: salon sahibine tek bildirim yazılır.
+    const customer = await User.findByPk(req.user.id, { attributes: ['fullName'] });
+    const customerName = customer ? customer.fullName : '';
+    await notifySalonOwner({
+      salon,
+      actorId: req.user.id,
+      event: NOTIFICATION_EVENTS.APPOINTMENT_CREATED,
+      eventId: appointmentId,
+      title: 'Yeni randevu',
+      body: `${customerName} ${date} ${startTime} için randevu oluşturdu`,
+      data: {
+        appointmentId,
+        customerName,
+        date,
+        startTime,
+        endTime,
+        serviceNames: services.map((service) => service.name),
+      },
+    });
+
     successResponse(res, serializeAppointment(result), 201);
   } catch (error) {
     next(error);
@@ -377,7 +399,7 @@ const getSalonAppointments = async (req, res, next) => {
 const updateStatus = async (req, res, next) => {
   try {
     const appointment = await Appointment.findByPk(req.params.id, {
-      include: [{ model: Salon, as: 'salon', attributes: ['ownerId'] }],
+      include: [{ model: Salon, as: 'salon', attributes: ['id', 'name', 'ownerId'] }],
     });
 
     if (!appointment) {
@@ -417,6 +439,28 @@ const updateStatus = async (req, res, next) => {
     }
 
     await appointment.update({ status: req.body.status });
+
+    // #4 — iptal olayı. Salon sahibinin kendi işlemi bildirim üretmez
+    // (alıcı = salon sahibi); müşteri/admin iptalinde sahibe tek bildirim.
+    if (req.body.status === 'CANCELLED') {
+      const customer = await User.findByPk(appointment.customerId, { attributes: ['fullName'] });
+      const customerName = customer ? customer.fullName : '';
+      await notifySalonOwner({
+        salon: appointment.salon,
+        actorId: req.user.id,
+        event: NOTIFICATION_EVENTS.APPOINTMENT_CANCELLED,
+        eventId: appointment.id,
+        title: 'Randevu iptal edildi',
+        body: `${customerName} ${appointment.date} ${appointment.startTime} randevusunu iptal etti`,
+        data: {
+          appointmentId: appointment.id,
+          customerName,
+          date: appointment.date,
+          startTime: appointment.startTime,
+        },
+      });
+    }
+
     successResponse(res, appointment);
   } catch (error) {
     next(error);
@@ -440,6 +484,28 @@ const cancel = async (req, res, next) => {
     await appointment.update({
       status: 'CANCELLED',
       cancellationReason: req.body.reason || null,
+    });
+
+    // #4 — müşteri iptali: salon sahibine tek bildirim.
+    const [salon, customer] = await Promise.all([
+      Salon.findByPk(appointment.salonId),
+      User.findByPk(appointment.customerId, { attributes: ['fullName'] }),
+    ]);
+    const customerName = customer ? customer.fullName : '';
+    await notifySalonOwner({
+      salon,
+      actorId: req.user.id,
+      event: NOTIFICATION_EVENTS.APPOINTMENT_CANCELLED,
+      eventId: appointment.id,
+      title: 'Randevu iptal edildi',
+      body: `${customerName} ${appointment.date} ${appointment.startTime} randevusunu iptal etti`,
+      data: {
+        appointmentId: appointment.id,
+        customerName,
+        date: appointment.date,
+        startTime: appointment.startTime,
+        reason: req.body.reason || null,
+      },
     });
 
     successResponse(res, appointment);
