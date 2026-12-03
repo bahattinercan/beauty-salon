@@ -2,13 +2,15 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
-import 'api_client.dart';
 
 /// /upload/multiple endpoint'ine çoklu görsel gönderir ve url listesi döner.
+///
+/// Dio dışarıdan verilir: çağrılar Riverpod üzerinden sağlanan ortak istemciyle
+/// yapılır (`uploadServiceProvider`), testler sahte istemci verebilir (#6).
 class UploadService {
   final Dio _dio;
 
-  UploadService({Dio? dio}) : _dio = dio ?? ApiClient().dio;
+  UploadService({required Dio dio}) : _dio = dio;
 
   Future<List<String>> uploadImages(List<XFile> files) async {
     if (files.isEmpty) return const [];

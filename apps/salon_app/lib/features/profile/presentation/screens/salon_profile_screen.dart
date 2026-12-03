@@ -6,8 +6,8 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/l10n/error_text.dart';
 import '../../../../core/l10n/locale_provider.dart';
+import '../../../../core/network/api_provider.dart';
 import '../../../../core/network/media_url.dart';
-import '../../../../core/network/upload_service.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../auth/data/auth_provider.dart';
 import '../widgets/delete_salon_dialog.dart';
@@ -554,7 +554,7 @@ class _SalonGallerySection extends ConsumerWidget {
     if (picked.isEmpty) return;
 
     try {
-      final urls = await UploadService().uploadImages(picked);
+      final urls = await ref.read(uploadServiceProvider).uploadImages(picked);
       if (urls.isEmpty) return;
       await ref.read(salonProvider.notifier).updateInfo({
         'galleryImages': [...existing, ...urls],

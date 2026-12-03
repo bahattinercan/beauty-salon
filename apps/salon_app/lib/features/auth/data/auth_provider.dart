@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import '../../../core/network/api_client.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/network/api_provider.dart';
 import '../../../core/network/session_credentials.dart';
@@ -37,7 +36,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   Future<void> login(String email, String password) async {
     state = const AsyncLoading();
     try {
-      final response = await ApiClient().dio.post('/auth/login', data: {
+      final response = await ref.read(apiClientProvider).dio.post('/auth/login', data: {
         'email': email,
         'password': password,
       });
@@ -70,18 +69,18 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   }
 
   Future<void> changePassword(String currentPassword, String newPassword) async {
-    await ApiClient().dio.post('/auth/change-password', data: {
+    await ref.read(apiClientProvider).dio.post('/auth/change-password', data: {
       'currentPassword': currentPassword,
       'newPassword': newPassword,
     });
   }
 
   Future<void> forgotPassword(String email) async {
-    await ApiClient().dio.post('/auth/forgot-password', data: {'email': email});
+    await ref.read(apiClientProvider).dio.post('/auth/forgot-password', data: {'email': email});
   }
 
   Future<void> resetPassword(String email, String token, String newPassword) async {
-    await ApiClient().dio.post('/auth/reset-password', data: {
+    await ref.read(apiClientProvider).dio.post('/auth/reset-password', data: {
       'email': email,
       'token': token,
       'newPassword': newPassword,
@@ -109,7 +108,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   }) async {
     state = const AsyncLoading();
     try {
-      final response = await ApiClient().dio.post('/auth/register', data: {
+      final response = await ref.read(apiClientProvider).dio.post('/auth/register', data: {
         'fullName': fullName,
         'email': email,
         'password': password,
