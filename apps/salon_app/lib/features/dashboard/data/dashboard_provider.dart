@@ -40,8 +40,18 @@ class DashboardAppointment {
       staffName: j['staff']?['fullName']?.toString(),
       status: j['status']?.toString() ?? 'PENDING',
       date: j['date']?.toString() ?? '',
-      servicePrice: servicesTotalPriceFromJson(j),
+      servicePrice: _servicePriceOrNull(j),
     );
+  }
+
+  /// #21 — fiyat verisi HİÇ yoksa `servicePrice` null döner, 0 değil: `0.0`
+  /// gerçek bir fiyat olarak okunabilir. Veri varsa hesaplama
+  /// `servicesTotalPriceFromJson` sözleşmesinde kalır (kardeş modellerin
+  /// `servicePrice` davranışı değişmez).
+  static double? _servicePriceOrNull(Map<String, dynamic> j) {
+    final hasPriceData =
+        j['totalPrice'] != null || j['services'] is List || j['service'] != null;
+    return hasPriceData ? servicesTotalPriceFromJson(j) : null;
   }
 }
 

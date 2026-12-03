@@ -13,7 +13,9 @@ void main() {
       });
 
       expect(appointment.id, 'apt-1');
-      expect(appointment.customerName, 'Müşteri');
+      // #21 — model yerelleştirme yapmaz: ad yoksa boş döner, "Müşteri"
+      // cümlesini sunum katmanı (`S.customerFallback`) kurar.
+      expect(appointment.customerName, '');
       expect(appointment.serviceName, '');
       expect(appointment.servicePrice, isNull);
       expect(appointment.staffName, isNull);
