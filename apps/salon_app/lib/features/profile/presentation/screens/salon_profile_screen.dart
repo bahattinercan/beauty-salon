@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/l10n/error_text.dart';
 import '../../../../core/l10n/locale_provider.dart';
 import '../../../../core/network/media_url.dart';
 import '../../../../core/network/upload_service.dart';
@@ -572,7 +573,7 @@ class _SalonGallerySection extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(s.errorMsg('$e')), backgroundColor: c.error),
+          SnackBar(content: Text(errorText(s, e)), backgroundColor: c.error),
         );
       }
     }
@@ -679,7 +680,7 @@ class _SalonEditSheetState extends State<_SalonEditSheet> {
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.errorMsg('$e')), backgroundColor: AppColors.of(context).error));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(context).error));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -734,7 +735,7 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(s.errorMsg('$e')), backgroundColor: AppColors.of(context).error),
+          SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(context).error),
         );
       }
     } finally {
@@ -885,7 +886,7 @@ class _WorkingHoursSheetState extends State<_WorkingHoursSheet> {
       if (mounted) {
         final s = S.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(s.errorMsg('$e')), backgroundColor: AppColors.of(context).error),
+          SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(context).error),
         );
       }
     } finally {
@@ -1063,7 +1064,7 @@ class _ContactChangeSheetState extends State<_ContactChangeSheet> {
       if (!mounted) return;
       final s = S.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(s.errorMsg('$e')), backgroundColor: AppColors.of(context).error),
+        SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(context).error),
       );
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -1124,7 +1125,7 @@ class _ContactChangeSheetState extends State<_ContactChangeSheet> {
                   setDialogState(() => confirming = false);
                   if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(content: Text(s.errorMsg('$e')), backgroundColor: AppColors.of(ctx).error),
+                      SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(ctx).error),
                     );
                   }
                 }

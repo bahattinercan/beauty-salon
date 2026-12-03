@@ -4,6 +4,8 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/l10n/error_text.dart';
+import '../../../../core/widgets/state_view.dart';
 import '../../../salon/data/salon_provider.dart';
 import '../../../dashboard/data/dashboard_provider.dart';
 import '../../../notifications/presentation/screens/notifications_screen.dart';
@@ -37,8 +39,11 @@ class DashboardScreen extends ConsumerWidget {
                   dashAsync.when(
                     loading: () => _StatsShimmer(),
                     error: (e, _) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Text(s.errorMsg('$e'), style: TextStyle(color: c.error)),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: InlineError(
+                        message: errorText(s, e),
+                        onRetry: () => ref.read(dashboardProvider.notifier).refresh(),
+                      ),
                     ),
                     data: (data) => Column(
                       children: [
@@ -63,7 +68,15 @@ class DashboardScreen extends ConsumerWidget {
                   const SizedBox(height: 12),
                   dashAsync.when(
                     loading: () => Container(height: 200, decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(2))),
-                    error: (_, _) => const SizedBox(height: 200),
+                    // #20 — boş grafik alanı yerine açıklama + tekrar dene.
+                    error: (e, _) => Container(
+                      height: 200,
+                      alignment: Alignment.center,
+                      child: InlineError(
+                        message: errorText(s, e),
+                        onRetry: () => ref.read(dashboardProvider.notifier).refresh(),
+                      ),
+                    ),
                     data: (data) => Container(
                       height: 200,
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -127,7 +140,10 @@ class DashboardScreen extends ConsumerWidget {
                   const SizedBox(height: 8),
                   dashAsync.when(
                     loading: () => Center(child: CircularProgressIndicator(color: c.primary)),
-                    error: (e, _) => Text(s.errorMsg('$e')),
+                    error: (e, _) => InlineError(
+                      message: errorText(s, e),
+                      onRetry: () => ref.read(dashboardProvider.notifier).refresh(),
+                    ),
                     data: (data) => data.todayAppointments.isEmpty
                         ? _EmptyState(message: s.noAppointmentsToday, c: c)
                         : Column(

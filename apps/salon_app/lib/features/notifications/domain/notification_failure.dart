@@ -1,13 +1,17 @@
+import '../../../../core/network/api_error.dart';
+
 /// Bildirim akışındaki kullanıcıya gösterilebilir hata.
 ///
 /// salon_app'te `fpdart`/`Either` yok (yeni bağımlılık yasak); veri katmanı bu
-/// istisnayı fırlatır, `AsyncValue.guard` yakalar.
-class NotificationFailure implements Exception {
-  /// Kullanıcıya gösterilecek Türkçe mesaj.
-  final String message;
+/// istisnayı fırlatır, `AsyncValue.guard` yakalar. #20/#21 — metin TAŞIMAZ:
+/// sınıflandırılmış [ApiError] taşır, cümle sunum katmanında (`errorText`)
+/// aktif dile göre kurulur.
+class NotificationFailure implements Exception, ApiErrorCarrier {
+  @override
+  final ApiError apiError;
 
-  const NotificationFailure(this.message);
+  const NotificationFailure(this.apiError);
 
   @override
-  String toString() => message;
+  String toString() => 'NotificationFailure(${apiError.kind.name})';
 }

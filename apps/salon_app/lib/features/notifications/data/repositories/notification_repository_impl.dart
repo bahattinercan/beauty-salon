@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import '../../../../core/network/api_error.dart';
 import '../../domain/entities/notification_page.dart';
 import '../../domain/notification_failure.dart';
 import '../../domain/repositories/notification_repository.dart';
@@ -23,28 +24,20 @@ class NotificationRepositoryImpl implements NotificationRepository {
   Future<void> markAllAsRead() => _guard(_remote.markAllAsRead);
 
   /// Dio/parse hatalarını kullanıcıya gösterilebilir tek tipe indirger.
+  ///
+  /// #20 — sınıflandırma paylaşılan [ApiError] haritalamasından gelir; bu modül
+  /// kendi metnini üretmez (eski Türkçe sabitler kaldırıldı).
   Future<T> _guard<T>(Future<T> Function() action) async {
     try {
       return await action();
     } on NotificationFailure {
       rethrow;
     } on DioException catch (e) {
-      throw NotificationFailure(_message(e));
+      throw NotificationFailure(ApiError.fromDio(e));
     } on TypeError {
-      throw const NotificationFailure('Bildirim verisi okunamadı');
+      throw const NotificationFailure(ApiError(ApiErrorKind.parse));
+    } on FormatException {
+      throw const NotificationFailure(ApiError(ApiErrorKind.parse));
     }
-  }
-
-  String _message(DioException e) {
-    final data = e.response?.data;
-    final msg = data is Map ? data['message'] : null;
-    if (msg is List) return msg.first.toString();
-    if (msg != null) return msg.toString();
-    if (e.type == DioExceptionType.connectionError ||
-        e.type == DioExceptionType.connectionTimeout ||
-        e.type == DioExceptionType.receiveTimeout) {
-      return 'Bağlantı kurulamadı. İnternet bağlantınızı kontrol edin.';
-    }
-    return 'Bildirimler yüklenemedi';
   }
 }

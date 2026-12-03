@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme/app_colors.dart';
 import '../l10n/app_strings.dart';
+import '../l10n/error_text.dart';
 
 /// Uygulama genelinde tutarlı "yükleniyor / boş / hata" durumları.
 
@@ -171,6 +172,55 @@ class ErrorState extends StatelessWidget {
   }
 }
 
+/// #20 — Satır içi (kompakt) hata: grafik, sayaç ve seçici gibi küçük alanlarda
+/// boş kutu yerine mesaj + isteğe bağlı "tekrar dene" gösterir.
+class InlineError extends StatelessWidget {
+  final String message;
+  final VoidCallback? onRetry;
+  final IconData icon;
+
+  const InlineError({
+    super.key,
+    required this.message,
+    this.onRetry,
+    this.icon = Icons.error_outline_rounded,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final s = S.of(context);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: c.error.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(2),
+        border: Border.all(color: c.error.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: c.error),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(fontSize: 12, color: c.textSecondary),
+            ),
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(s.retry, style: TextStyle(fontSize: 12, color: c.primary)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// AsyncValue'ı tutarlı biçimde render eder.
 class AsyncStateView<T> extends StatelessWidget {
   final AsyncValue<T> value;
@@ -194,7 +244,8 @@ class AsyncStateView<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return value.when(
       loading: () => skeleton ?? const SkeletonList(),
-      error: (error, _) => ErrorState(message: error.toString(), onRetry: onRetry),
+      // #20 — ham istisna metni değil, sınıflandırılmış yerelleştirilmiş mesaj.
+      error: (error, _) => ErrorState(message: errorText(S.of(context), error), onRetry: onRetry),
       data: (value) {
         final emptyCheck = isEmpty;
         if (emptyCheck != null && emptyCheck(value)) {

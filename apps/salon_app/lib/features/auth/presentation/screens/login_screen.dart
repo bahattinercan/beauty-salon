@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/l10n/error_text.dart';
 import '../../data/auth_provider.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -38,7 +39,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
       if (next.hasError) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(next.error.toString()), backgroundColor: AppColors.of(context).error),
+          SnackBar(content: Text(errorText(s, next.error)), backgroundColor: AppColors.of(context).error),
         );
       }
     });
@@ -225,7 +226,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   setDialogState(() => sending = false);
                   if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(content: Text(e.toString()), backgroundColor: AppColors.of(context).error),
+                      SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(context).error),
                     );
                   }
                 }
@@ -300,7 +301,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   setDialogState(() => confirming = false);
                   if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(content: Text(e.toString()), backgroundColor: AppColors.of(context).error),
+                      SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(context).error),
                     );
                   }
                 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/l10n/error_text.dart';
 import '../../../../core/widgets/state_view.dart';
 import '../../data/staff_provider.dart';
 import '../../../services/data/services_provider.dart';
@@ -20,7 +21,7 @@ class StaffManagementScreen extends ConsumerWidget {
       body: staffAsync.when(
         loading: () => const SkeletonList(count: 4, itemHeight: 90),
         error: (e, _) => ErrorState(
-          message: s.errorMsg('$e'),
+          message: errorText(s, e),
           onRetry: () => ref.read(staffProvider.notifier).refresh(),
         ),
         data: (list) => RefreshIndicator(
@@ -72,7 +73,7 @@ class StaffManagementScreen extends ConsumerWidget {
               try {
                 await ref.read(staffProvider.notifier).delete(person.id);
               } catch (e) {
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.errorMsg('$e')), backgroundColor: AppColors.of(context).error));
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(context).error));
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: c.error),
@@ -282,7 +283,11 @@ class _StaffFormSheetState extends ConsumerState<_StaffFormSheet> {
                   const SizedBox(height: 10),
                   servicesAsync.when(
                     loading: () => const Center(child: CircularProgressIndicator()),
-                    error: (e, st) => const SizedBox.shrink(),
+                    // #20 — hizmet listesi alınamazsa seçici sessizce boş kalmasın.
+                    error: (e, _) => InlineError(
+                      message: errorText(s, e),
+                      onRetry: () => ref.invalidate(servicesProvider),
+                    ),
                     data: (services) => Wrap(
                       spacing: 8, runSpacing: 8,
                       children: services.where((svc) => svc.isActive).map((svc) {
@@ -348,7 +353,7 @@ class _StaffFormSheetState extends ConsumerState<_StaffFormSheet> {
     } catch (e) {
       if (mounted) {
         final s = S.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.errorMsg('$e')), backgroundColor: AppColors.of(context).error));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(context).error));
       }
     } finally {
       if (mounted) setState(() => _saving = false);

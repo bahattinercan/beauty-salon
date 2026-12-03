@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/l10n/error_text.dart';
 import '../../../../core/widgets/state_view.dart';
 import '../providers/notification_providers.dart';
 import '../widgets/notification_list_body.dart';
@@ -19,7 +21,7 @@ class NotificationsScreen extends ConsumerWidget {
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e'), backgroundColor: AppColors.of(context).error),
+        SnackBar(content: Text(errorText(S.of(context), e)), backgroundColor: AppColors.of(context).error),
       );
     }
   }
@@ -34,7 +36,7 @@ class NotificationsScreen extends ConsumerWidget {
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e'), backgroundColor: AppColors.of(context).error),
+        SnackBar(content: Text(errorText(S.of(context), e)), backgroundColor: AppColors.of(context).error),
       );
     }
   }
@@ -45,7 +47,7 @@ class NotificationsScreen extends ConsumerWidget {
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e'), backgroundColor: AppColors.of(context).error),
+        SnackBar(content: Text(errorText(S.of(context), e)), backgroundColor: AppColors.of(context).error),
       );
     }
   }
@@ -82,7 +84,7 @@ class NotificationsScreen extends ConsumerWidget {
               error: (error, _) => Padding(
                 padding: const EdgeInsets.only(top: 48),
                 child: ErrorState(
-                  message: '$error',
+                  message: errorText(S.of(context), error),
                   onRetry: () => ref.invalidate(notificationFeedProvider),
                 ),
               ),

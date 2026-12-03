@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/l10n/error_text.dart';
 import '../../../salon/data/salon_provider.dart';
 import '../../data/reviews_provider.dart';
 import '../../../../core/widgets/state_view.dart';
@@ -29,7 +30,7 @@ class _SalonReviewsScreenState extends ConsumerState<SalonReviewsScreen> {
       body: reviewsAsync.when(
         loading: () => const SkeletonList(count: 4, itemHeight: 110),
         error: (e, _) => ErrorState(
-          message: s.errorMsg('$e'),
+          message: errorText(s, e),
           onRetry: () => ref.read(reviewsProvider.notifier).refresh(),
         ),
         data: (feed) {
@@ -164,7 +165,7 @@ class _SalonReviewsScreenState extends ConsumerState<SalonReviewsScreen> {
                 await ref.read(reviewsProvider.notifier).reply(review.id, ctrl.text.trim());
                 if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.replySent)));
               } catch (e) {
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.errorMsg('$e')), backgroundColor: AppColors.of(context).error));
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(context).error));
               }
             },
             child: Text(s.send),

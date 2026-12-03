@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/l10n/error_text.dart';
 import '../../../../core/widgets/state_view.dart';
 import '../../data/appointments_provider.dart';
 
@@ -86,7 +87,12 @@ class _SalonAppointmentsScreenState extends ConsumerState<SalonAppointmentsScree
                         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600));
                   },
                   loading: () => const Skeleton(width: 120, height: 20),
-                  error: (_, _) => const SizedBox(),
+                  // #20 — sessiz boşluk yerine hata + tekrar dene.
+                  error: (e, _) => InlineError(
+                    message: errorText(s, e),
+                    onRetry: () => ref.read(salonAppointmentsProvider.notifier)
+                        .refresh(date: _selectedDateStr, status: _statusFilter),
+                  ),
                 ),
               ],
             ),
@@ -110,7 +116,7 @@ class _SalonAppointmentsScreenState extends ConsumerState<SalonAppointmentsScree
             child: apptAsync.when(
               loading: () => const SkeletonList(count: 4, itemHeight: 90),
               error: (e, _) => ErrorState(
-                message: s.errorMsg('$e'),
+                message: errorText(s, e),
                 onRetry: () => ref.read(salonAppointmentsProvider.notifier).refresh(),
               ),
               data: (list) {
@@ -186,7 +192,7 @@ class _SalonAppointmentsScreenState extends ConsumerState<SalonAppointmentsScree
         );
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.errorMsg('$e')), backgroundColor: AppColors.of(context).error));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(context).error));
     }
   }
 
@@ -208,7 +214,7 @@ class _SalonAppointmentsScreenState extends ConsumerState<SalonAppointmentsScree
                 await ref.read(salonAppointmentsProvider.notifier).cancel(id);
                 if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.appointmentCancelled), backgroundColor: c.error));
               } catch (e) {
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.errorMsg('$e')), backgroundColor: AppColors.of(context).error));
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(context).error));
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: c.error),

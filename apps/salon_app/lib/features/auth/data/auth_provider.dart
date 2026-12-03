@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_error.dart';
 import '../../../core/network/api_provider.dart';
 
 class AuthState {
@@ -46,7 +47,8 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       if (user == null) throw const FormatException('Invalid user data');
 
       if (user['role'] != 'SALON_OWNER') {
-        throw Exception('Bu uygulama yalnızca salon sahiplerine özeldir.');
+        // #20/#21 — metin yerine sınıflandırılmış hata; cümle sunumda kurulur.
+        throw const ApiError(ApiErrorKind.ownerOnly);
       }
 
       await _storage.write(key: 'access_token', value: data['accessToken']?.toString() ?? '');
@@ -60,10 +62,9 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
         fullName: user['fullName']?.toString(),
       ));
     } on DioException catch (e) {
-      final msg = e.response?.data?['message']?.toString() ?? 'Giriş başarısız.';
-      state = AsyncError(msg, StackTrace.current);
+      state = AsyncError(ApiError.fromDio(e), StackTrace.current);
     } catch (e) {
-      state = AsyncError(e.toString(), StackTrace.current);
+      state = AsyncError(ApiError.from(e), StackTrace.current);
     }
   }
 
@@ -131,10 +132,9 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
         fullName: user['fullName']?.toString(),
       ));
     } on DioException catch (e) {
-      final msg = e.response?.data?['message']?.toString() ?? 'Kayıt başarısız.';
-      state = AsyncError(msg, StackTrace.current);
+      state = AsyncError(ApiError.fromDio(e), StackTrace.current);
     } catch (e) {
-      state = AsyncError(e.toString(), StackTrace.current);
+      state = AsyncError(ApiError.from(e), StackTrace.current);
     }
   }
 }

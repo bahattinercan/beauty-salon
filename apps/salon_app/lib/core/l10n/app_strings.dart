@@ -61,6 +61,22 @@ class S {
   String get description      => isEn ? 'Description': 'Açıklama';
   String errorMsg(String msg) => '${isEn ? 'Error' : 'Hata'}: $msg';
 
+  // ── Failures (#20) ─────────────────────────────────────────────────────────
+  // API/ağ hataları sınıfına göre çevrilir; ham istisna metni GÖSTERİLMEZ.
+  String get errBadRequest   => isEn ? 'The request was rejected.'                          : 'İstek reddedildi.';
+  String get errUnauthorized => isEn ? 'Your session has expired. Please sign in again.'    : 'Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.';
+  String get errForbidden    => isEn ? 'You do not have permission for this action.'        : 'Bu işlem için yetkiniz yok.';
+  String get errNotFound     => isEn ? 'Record not found.'                                  : 'Kayıt bulunamadı.';
+  String get errConflict     => isEn ? 'This conflicts with an existing record.'            : 'Bu kayıt mevcut bir kayıtla çakışıyor.';
+  String get errValidation   => isEn ? 'Please check the highlighted fields.'                : 'Lütfen işaretli alanları kontrol edin.';
+  String get errServer       => isEn ? 'The server could not complete the request. Try again.' : 'Sunucu isteği tamamlayamadı. Tekrar deneyin.';
+  String get errConnection   => isEn ? 'No connection. Check your internet and try again.'  : 'Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin.';
+  String get errTimeout      => isEn ? 'The request timed out. Please try again.'            : 'İstek zaman aşımına uğradı. Lütfen tekrar deneyin.';
+  String get errParse        => isEn ? 'Unexpected response from the server.'                : 'Sunucudan beklenmeyen bir yanıt alındı.';
+  String get errUnknown      => isEn ? 'An unexpected error occurred.'                       : 'Beklenmeyen bir hata oluştu.';
+  String get errLoginFailed  => isEn ? 'Sign-in failed.'                                     : 'Giriş başarısız.';
+  String get errRegisterFailed => isEn ? 'Registration failed.'                              : 'Kayıt başarısız.';
+
   // ── Status ─────────────────────────────────────────────────────────────────
   String get statusConfirmed  => isEn ? 'Confirmed'  : 'Onaylı';
   String get statusPending    => isEn ? 'Pending'    : 'Bekliyor';

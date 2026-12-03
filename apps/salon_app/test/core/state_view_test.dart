@@ -1,7 +1,22 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salon_app/core/widgets/state_view.dart';
+
+/// #20 — hata dalı ham istisna değil, aktif dilde cümle gösterir.
+Widget localizedHarness(String lang, Widget child) => MaterialApp(
+      locale: Locale(lang),
+      supportedLocales: const [Locale('tr'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: child,
+    );
+
 
 void main() {
   group('AsyncStateView', () {
@@ -51,6 +66,72 @@ void main() {
       expect(find.byType(EmptyState), findsOneWidget);
       expect(find.text('Boş'), findsOneWidget);
       expect(find.text('data'), findsNothing);
+    });
+  });
+
+  group('AsyncStateView hata metni (#20)', () {
+    DioException connectionError() => DioException(
+          requestOptions: RequestOptions(path: '/salons/owner/my-salons'),
+          type: DioExceptionType.connectionError,
+        );
+
+    testWidgets('bağlantı hatası Türkçe cümle gösterir, ham istisna yok', (tester) async {
+      await tester.pumpWidget(
+        localizedHarness(
+          'tr',
+          AsyncStateView<String>(
+            value: AsyncError(connectionError(), StackTrace.current),
+            data: (v) => Text(v),
+          ),
+        ),
+      );
+
+      expect(find.text('Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin.'),
+          findsOneWidget);
+      expect(find.textContaining('DioException'), findsNothing);
+    });
+
+    testWidgets('aynı hata İngilizce arayüzde İngilizce cümle gösterir', (tester) async {
+      await tester.pumpWidget(
+        localizedHarness(
+          'en',
+          AsyncStateView<String>(
+            value: AsyncError(connectionError(), StackTrace.current),
+            data: (v) => Text(v),
+          ),
+        ),
+      );
+
+      expect(find.text('No connection. Check your internet and try again.'), findsOneWidget);
+      expect(find.textContaining('DioException'), findsNothing);
+    });
+
+    testWidgets('sunucunun doğrulama mesajı hata metni olarak basılır', (tester) async {
+      final options = RequestOptions(path: '/salons/s1/services');
+      final error = DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        response: Response<dynamic>(
+          requestOptions: options,
+          statusCode: 400,
+          data: {
+            'success': false,
+            'message': 'Süre 5-480 arasında olmalı',
+          },
+        ),
+      );
+
+      await tester.pumpWidget(
+        localizedHarness(
+          'tr',
+          AsyncStateView<String>(
+            value: AsyncError(error, StackTrace.current),
+            data: (v) => Text(v),
+          ),
+        ),
+      );
+
+      expect(find.text('Süre 5-480 arasında olmalı'), findsOneWidget);
     });
   });
 

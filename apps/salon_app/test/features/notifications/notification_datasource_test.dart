@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:salon_app/core/network/api_error.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salon_app/features/notifications/data/datasources/notification_remote_datasource.dart';
 import 'package:salon_app/features/notifications/data/repositories/notification_repository_impl.dart';
@@ -99,6 +100,8 @@ void main() {
     ) =>
         NotificationRepositoryImpl(NotificationRemoteDataSourceImpl(api.client()));
 
+    // #20 — hata artık metin değil sınıflandırılmış ApiError taşır; sunum katmanı
+    // (`errorText`) cümleyi aktif dile göre kurar.
     test('500 yanıtını sunucu mesajıyla NotificationFailure yapar', () async {
       final api = FakeNotificationApi(
         (o) => jsonResponse(o, {'success': false, 'message': 'Bildirim bulunamadı'}, status: 500),
@@ -106,11 +109,13 @@ void main() {
 
       await expectLater(
         repo(api).markAsRead('n1'),
-        throwsA(isA<NotificationFailure>().having((f) => f.message, 'message', 'Bildirim bulunamadı')),
+        throwsA(isA<NotificationFailure>()
+            .having((f) => f.apiError.kind, 'kind', ApiErrorKind.server)
+            .having((f) => f.apiError.serverMessage, 'serverMessage', 'Bildirim bulunamadı')),
       );
     });
 
-    test('bağlantı hatasını Türkçe mesaja çevirir', () async {
+    test('bağlantı hatasını connection sınıfına çevirir', () async {
       final throwingApi = FakeNotificationApi((o) {
         throw DioException(
           requestOptions: o,
@@ -121,11 +126,8 @@ void main() {
 
       await expectLater(
         repo(throwingApi).getUnreadCount(),
-        throwsA(isA<NotificationFailure>().having(
-          (f) => f.message,
-          'message',
-          contains('Bağlantı kurulamadı'),
-        )),
+        throwsA(isA<NotificationFailure>()
+            .having((f) => f.apiError.kind, 'kind', ApiErrorKind.connection)),
       );
     });
 

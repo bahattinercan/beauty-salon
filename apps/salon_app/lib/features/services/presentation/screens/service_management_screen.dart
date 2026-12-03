@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/l10n/error_text.dart';
 import '../../../../core/widgets/state_view.dart';
 import '../../data/services_provider.dart';
 
@@ -19,7 +20,7 @@ class ServiceManagementScreen extends ConsumerWidget {
       body: servicesAsync.when(
         loading: () => const SkeletonList(count: 4, itemHeight: 90),
         error: (e, _) => ErrorState(
-          message: s.errorMsg('$e'),
+          message: errorText(s, e),
           onRetry: () => ref.read(servicesProvider.notifier).refresh(),
         ),
         data: (services) {
@@ -93,7 +94,7 @@ class ServiceManagementScreen extends ConsumerWidget {
               try {
                 await ref.read(servicesProvider.notifier).delete(service.id);
               } catch (e) {
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.errorMsg('$e')), backgroundColor: AppColors.of(context).error));
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(context).error));
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: c.error),
@@ -269,8 +270,12 @@ class _ServiceFormSheetState extends State<_ServiceFormSheet> {
                   TextField(controller: _nameCtrl, decoration: InputDecoration(labelText: s.serviceName, prefixIcon: const Icon(Icons.spa_outlined))),
                   const SizedBox(height: 14),
                   categoriesAsync.when(
-                    loading: () => const SizedBox(),
-                    error: (_, _) => const SizedBox(),
+                    loading: () => const LinearProgressIndicator(minHeight: 2),
+                    // #20 — kategori listesi alınamazsa sessiz kutu değil, açıklama.
+                    error: (e, _) => InlineError(
+                      message: errorText(s, e),
+                      onRetry: () => widget.ref.invalidate(categoriesProvider),
+                    ),
                     data: (cats) => DropdownButtonFormField<String>(
                       initialValue: _selectedCategoryId,
                       decoration: InputDecoration(labelText: s.category, prefixIcon: const Icon(Icons.category_outlined)),
@@ -328,7 +333,7 @@ class _ServiceFormSheetState extends State<_ServiceFormSheet> {
     } catch (e) {
       if (mounted) {
         final s = S.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.errorMsg('$e')), backgroundColor: AppColors.of(context).error));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(s, e)), backgroundColor: AppColors.of(context).error));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
