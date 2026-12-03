@@ -20,7 +20,7 @@ import AppointmentActions, {
 import AppointmentDetailDialog from "@/components/appointments/AppointmentDetailDialog";
 import useDebouncedValue from "@/lib/useDebouncedValue";
 import { serviceNamesOf, totalPriceOf } from "@/lib/appointmentServices";
-import type { Locale } from "@/lib/i18n";
+import { formatMoney, formatShortDate } from "@/lib/format";
 import { useI18n } from "@/providers/LocaleProvider";
 import type { AppointmentStatus } from "@/lib/enums";
 import {
@@ -116,25 +116,6 @@ const STATUS_ACTIONS: Record<
     variant: "danger",
   },
 };
-
-/** DATEONLY alanları yerel güne çevrilir: `new Date('2026-09-30')` UTC okur ve
- *  negatif saat dilimlerinde bir gün geriye kayardı. */
-function formatDate(value: string, locale: Locale = "tr"): string {
-  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  const date = dateOnly
-    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
-    : new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString(locale, { day: "2-digit", month: "short", year: "numeric" });
-}
-
-function money(value: number, locale: Locale = "tr"): string {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "TRY",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
 
 const EMPTY_META: AppointmentsMeta = {
   total: 0,
@@ -341,7 +322,7 @@ export default function AppointmentsPage() {
         customer:
           confirmTarget.appointment.customer?.fullName ??
           t("appointments.confirm.anonymousCustomer"),
-        date: formatDate(confirmTarget.appointment.date, locale),
+        date: formatShortDate(confirmTarget.appointment.date, locale),
         verb: t(`${STATUS_ACTIONS[confirmTarget.action].keyPrefix}.verb`),
       })
     : "";
@@ -379,7 +360,7 @@ export default function AppointmentsPage() {
       mobile: "meta",
       cell: (appointment) => (
         <span className="tnum whitespace-nowrap">
-          {formatDate(appointment.date, locale)}
+          {formatShortDate(appointment.date, locale)}
           <span className="text-fg-muted">
             {" "}
             {appointment.startTime.slice(0, 5)}–{appointment.endTime.slice(0, 5)}
@@ -392,7 +373,7 @@ export default function AppointmentsPage() {
       header: t("appointments.columns.price"),
       align: "right",
       cell: (appointment) => (
-        <span className="tnum font-semibold">{money(totalPriceOf(appointment), locale)}</span>
+        <span className="tnum font-semibold">{formatMoney(totalPriceOf(appointment), locale)}</span>
       ),
     },
     {

@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { useDashboard } from '@/providers/DashboardProvider';
 import { useI18n } from '@/providers/LocaleProvider';
-import type { Locale } from '@/lib/i18n';
+import { formatDate, formatMoney } from '@/lib/format';
 import useChartTheme from '@/lib/chartTheme';
 import PageHeader from '@/components/shell/PageHeader';
 import Button from '@/components/ui/Button';
@@ -34,18 +34,8 @@ import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import StatCard from '@/components/ui/StatCard';
 import { Skeleton, ErrorState, EmptyState } from '@/components/ui/States';
 
-// API `totalRevenue` alanını number döndürür (#14); biçimlendirme çıktısı değişmez.
-function money(value: number, locale: Locale = 'tr') {
-  const n = Number(value);
-  return new Intl.NumberFormat(locale, { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(
-    Number.isFinite(n) ? n : 0
-  );
-}
-
-function today(locale: Locale = 'tr') {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date());
-}
-
+// Biçimlendirme `@/lib/format`tan gelir: etkin dil zorunlu parametre (#10).
+// API `totalRevenue` alanını number döndürür (#14).
 export default function DashboardPage() {
   const { data, loading, error, refetch } = useDashboard();
   const chart = useChartTheme();
@@ -54,7 +44,7 @@ export default function DashboardPage() {
   if (error) {
     return (
       <>
-        <PageHeader title={t('dashboard.title')} subtitle={today(locale)} />
+        <PageHeader title={t('dashboard.title')} subtitle={formatDate(new Date(), locale)} />
         <ErrorState message={error} onRetry={refetch} />
       </>
     );
@@ -63,7 +53,7 @@ export default function DashboardPage() {
   if (loading || !data) {
     return (
       <>
-        <PageHeader title={t('dashboard.title')} subtitle={today(locale)} />
+        <PageHeader title={t('dashboard.title')} subtitle={formatDate(new Date(), locale)} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-28" />
@@ -81,7 +71,7 @@ export default function DashboardPage() {
     <>
       <PageHeader
         title={t('dashboard.title')}
-        subtitle={today(locale)}
+        subtitle={formatDate(new Date(), locale)}
         actions={
           <Button variant="outline" size="sm" onClick={refetch}>
             {t('dashboard.refresh')}
@@ -142,7 +132,7 @@ export default function DashboardPage() {
         />
         <StatCard
           label={t('dashboard.stats.totalRevenue')}
-          value={money(stats.totalRevenue, locale)}
+          value={formatMoney(stats.totalRevenue, locale)}
           icon={Wallet}
           tone="warning"
         />

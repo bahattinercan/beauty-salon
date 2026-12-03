@@ -5,7 +5,7 @@ import { totalPriceOf } from "@/lib/appointmentServices";
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import { StatusBadge, APPOINTMENT_STATUS, localizeStatusMap } from '@/components/ui/Badge';
-import type { Locale } from '@/lib/i18n';
+import { EMPTY_VALUE, formatMoney, formatShortDate } from '@/lib/format';
 import { useI18n } from '@/providers/LocaleProvider';
 
 /**
@@ -33,29 +33,6 @@ export interface AppointmentDetail {
   note?: string | null;
   cancellationReason?: string | null;
   createdAt?: string;
-}
-
-const EMPTY = '—';
-
-function money(value: number, locale: Locale = 'tr'): string {
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: 'TRY',
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
-/**
- * DATEONLY alanları (`YYYY-MM-DD`) **yerel** güne çevrilir: `new Date('2026-09-30')`
- * UTC gece yarısı okur ve negatif saat dilimlerinde bir gün geriye kayar.
- */
-function formatDate(value: string, locale: Locale = 'tr'): string {
-  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  const date = dateOnly
-    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
-    : new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -103,10 +80,10 @@ export default function AppointmentDetailDialog({
                 </span>
               </>
             ) : (
-              EMPTY
+              EMPTY_VALUE
             )}
           </Row>
-          <Row label={t('appointments.detail.salon')}>{appointment.salon?.name ?? EMPTY}</Row>
+          <Row label={t('appointments.detail.salon')}>{appointment.salon?.name ?? EMPTY_VALUE}</Row>
           <Row label={t('appointments.detail.service')}>
             {appointment.services?.length ? (
               <ul className="space-y-1">
@@ -114,33 +91,33 @@ export default function AppointmentDetailDialog({
                   <li key={item.id}>
                     {item.name}
                     {typeof item.price === 'number' ? (
-                      <span className="ml-2 text-fg-muted">{money(item.price, locale)}</span>
+                      <span className="ml-2 text-fg-muted">{formatMoney(item.price, locale)}</span>
                     ) : null}
                   </li>
                 ))}
               </ul>
             ) : (
-              appointment.service?.name ?? EMPTY
+              appointment.service?.name ?? EMPTY_VALUE
             )}
           </Row>
-          <Row label={t('appointments.detail.staff')}>{appointment.staff?.fullName ?? EMPTY}</Row>
+          <Row label={t('appointments.detail.staff')}>{appointment.staff?.fullName ?? EMPTY_VALUE}</Row>
           <Row label={t('appointments.detail.when')}>
-            {`${formatDate(appointment.date, locale)} ${appointment.startTime.slice(0, 5)}–${appointment.endTime.slice(0, 5)}`}
+            {`${formatShortDate(appointment.date, locale)} ${appointment.startTime.slice(0, 5)}–${appointment.endTime.slice(0, 5)}`}
           </Row>
           <Row label={t('appointments.detail.price')}>
             {appointment.services?.length || typeof appointment.service?.price === 'number'
-              ? money(totalPriceOf(appointment), locale)
-              : EMPTY}
+              ? formatMoney(totalPriceOf(appointment), locale)
+              : EMPTY_VALUE}
           </Row>
           <Row label={t('appointments.detail.status')}>
             <StatusBadge map={statusMap} value={appointment.status} />
           </Row>
-          <Row label={t('appointments.detail.note')}>{appointment.note ?? EMPTY}</Row>
+          <Row label={t('appointments.detail.note')}>{appointment.note ?? EMPTY_VALUE}</Row>
           {appointment.status === 'CANCELLED' ? (
-            <Row label={t('appointments.detail.cancellationReason')}>{appointment.cancellationReason ?? EMPTY}</Row>
+            <Row label={t('appointments.detail.cancellationReason')}>{appointment.cancellationReason ?? EMPTY_VALUE}</Row>
           ) : null}
           <Row label={t('appointments.detail.createdAt')}>
-            {appointment.createdAt ? formatDate(appointment.createdAt, locale) : EMPTY}
+            {appointment.createdAt ? formatShortDate(appointment.createdAt, locale) : EMPTY_VALUE}
           </Row>
         </dl>
       ) : null}

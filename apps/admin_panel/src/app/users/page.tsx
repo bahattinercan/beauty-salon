@@ -18,7 +18,7 @@ import Dialog from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Field';
 import { ErrorState } from '@/components/ui/States';
 import useDebouncedValue from '@/lib/useDebouncedValue';
-import type { Locale } from '@/lib/i18n';
+import { formatDate } from '@/lib/format';
 import type { UserRole } from '@/lib/enums';
 import { useI18n } from '@/providers/LocaleProvider';
 
@@ -46,14 +46,6 @@ const ITEMS_PER_PAGE = 10;
 function initials(fullName: string): string {
   const parts = fullName.trim().split(' ');
   return (parts.length >= 2 ? parts[0][0] + parts[1][0] : fullName[0] || '?').toUpperCase();
-}
-
-function formatDate(dateString: string, locale: Locale = 'tr'): string {
-  return new Date(dateString).toLocaleDateString(locale, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
 }
 
 type Filter = 'ALL' | Exclude<UserRole, 'ADMIN'>;

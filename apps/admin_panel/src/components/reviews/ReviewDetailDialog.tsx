@@ -4,7 +4,7 @@ import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
 import Stars from '@/components/reviews/Stars';
-import type { Locale } from '@/lib/i18n';
+import { EMPTY_VALUE, formatDate } from '@/lib/format';
 import { useI18n } from '@/providers/LocaleProvider';
 
 /**
@@ -27,15 +27,6 @@ export interface ReviewDetail {
   customerName: string;
   salonName: string;
   images?: string[];
-}
-
-const EMPTY = '—';
-
-/** ISO tarih → aktif dilde uzun biçim (`20 Eylül 2026` / `September 20, 2026`); bozuksa ham değer basılır. */
-function formatDate(value: string, locale: Locale = 'tr'): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -74,8 +65,8 @@ export default function ReviewDetailDialog({
       }
     >
       <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-[10rem_1fr]">
-        <Row label={t('reviews.detail.customer')}>{review.customerName || EMPTY}</Row>
-        <Row label={t('reviews.detail.salon')}>{review.salonName || EMPTY}</Row>
+        <Row label={t('reviews.detail.customer')}>{review.customerName || EMPTY_VALUE}</Row>
+        <Row label={t('reviews.detail.salon')}>{review.salonName || EMPTY_VALUE}</Row>
         <Row label={t('reviews.detail.rating')}>
           <Stars rating={review.rating} />
         </Row>

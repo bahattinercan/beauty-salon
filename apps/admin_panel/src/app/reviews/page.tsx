@@ -19,7 +19,7 @@ import ReviewActions, { type ReviewPendingAction } from '@/components/reviews/Re
 import ReviewDetailDialog, { type ReviewDetail } from '@/components/reviews/ReviewDetailDialog';
 import useDebouncedValue from '@/lib/useDebouncedValue';
 import { cx } from '@/lib/cx';
-import type { Locale } from '@/lib/i18n';
+import { formatDate } from '@/lib/format';
 import { useI18n } from '@/providers/LocaleProvider';
 import {
   DATE_PRESET_OPTIONS,
@@ -91,14 +91,6 @@ const REPLY_MAX = 2000;
 function initials(name: string): string {
   const parts = name.trim().split(' ');
   return (parts.length >= 2 ? parts[0][0] + parts[1][0] : name[0] || '?').toUpperCase();
-}
-
-function formatDate(dateString: string, locale: Locale = 'tr'): string {
-  return new Date(dateString).toLocaleDateString(locale, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
 }
 
 /**
