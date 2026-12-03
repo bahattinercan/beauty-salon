@@ -211,6 +211,95 @@ describe('User API', () => {
         .get('/api/v1/users');
 
     });
+
+    // #28 — arama ve rol filtresi sunucuda, TÜM sonuç kümesi üzerinde. `meta.total`
+    // filtrelenmiş kümenin sayısıdır; panel başlığı bu sayıyı basıyor.
+    describe('#28 search/role filtreleri', () => {
+      const listUsers = (query, token = adminToken) =>
+        supertest(app)
+          .get('/api/v1/users')
+          .set('Authorization', `Bearer ${token}`)
+          .query(query);
+
+      it('role=YALNIZ o rolü döndürür ve meta.total o rolün sayısıdır', async () => {
+        const owners = await listUsers({ role: 'SALON_OWNER', limit: 100 });
+        expect(owners.status).to.equal(200);
+        expect(owners.body.data.meta.total).to.equal(2);
+        expect(owners.body.data.data.map((u) => u.email).sort()).to.deep.equal([
+          'owner1@test.com',
+          'owner2@test.com',
+        ]);
+
+        const customers = await listUsers({ role: 'CUSTOMER', limit: 100 });
+        expect(customers.body.data.meta.total).to.equal(2);
+        customers.body.data.data.forEach((u) => expect(u.role).to.equal('CUSTOMER'));
+      });
+
+      it('search adda büyük-küçük harf duyarsız eşleşir', async () => {
+        const lower = await listUsers({ search: 'fatma' });
+        expect(lower.status).to.equal(200);
+        expect(lower.body.data.meta.total).to.equal(1);
+        expect(lower.body.data.data[0]).to.include({ fullName: 'Fatma Demir' });
+
+        const upper = await listUsers({ search: 'FATMA' });
+        expect(upper.body.data.data[0]).to.include({ fullName: 'Fatma Demir' });
+      });
+
+      it('search e-posta ve telefonda da eşleşir', async () => {
+        const byEmail = await listUsers({ search: 'customer2@test' });
+        expect(byEmail.body.data.meta.total).to.equal(1);
+        expect(byEmail.body.data.data[0]).to.include({ email: 'customer2@test.com' });
+
+        const byPhone = await listUsers({ search: '+90534111' });
+        expect(byPhone.body.data.meta.total).to.equal(1);
+        expect(byPhone.body.data.data[0]).to.include({ fullName: 'Elif Şahin' });
+      });
+
+      it('sayfa 1 dışındaki bir kullanıcı da aramayla bulunur (filtre sayfa dilimine uygulanmaz)', async () => {
+        // Sıralama createdAt DESC: 'Platform Admin' ilk oluşturulan kullanıcı, yani
+        // filtresiz listede SON sayfada. limit=1 + sayfa 1 ile arama onu bulmalı.
+        const firstPage = await listUsers({ page: 1, limit: 1 });
+        expect(firstPage.body.data.data[0].fullName).to.not.equal('Platform Admin');
+
+        const found = await listUsers({ page: 1, limit: 1, search: 'Platform Admin' });
+        expect(found.status).to.equal(200);
+        expect(found.body.data.meta.total).to.equal(1);
+        expect(found.body.data.meta.totalPages).to.equal(1);
+        expect(found.body.data.data[0]).to.include({ fullName: 'Platform Admin' });
+      });
+
+      it('role + sayfalama birlikte: meta.total filtrelenmiş kümedir', async () => {
+        const page2 = await listUsers({ role: 'CUSTOMER', limit: 1, page: 2 });
+        expect(page2.status).to.equal(200);
+        expect(page2.body.data.meta).to.include({ total: 2, page: 2, limit: 1, totalPages: 2 });
+        expect(page2.body.data.data).to.have.length(1);
+        expect(page2.body.data.data[0].role).to.equal('CUSTOMER');
+      });
+
+      it('eşleşme yoksa boş liste ve total 0 döner', async () => {
+        const none = await listUsers({ search: 'boyle-bir-kullanici-yok' });
+        expect(none.status).to.equal(200);
+        expect(none.body.data.meta.total).to.equal(0);
+        expect(none.body.data.data).to.deep.equal([]);
+      });
+
+      it('geçersiz role 400 döndürür', async () => {
+        const res = await listUsers({ role: 'SUPER_ADMIN' });
+        expect(res.status).to.equal(400);
+        expect(res.body).to.have.property('success', false);
+      });
+
+      it('100 karakterden uzun search 400 döndürür', async () => {
+        const res = await listUsers({ search: 'a'.repeat(101) });
+        expect(res.status).to.equal(400);
+        expect(res.body).to.have.property('success', false);
+      });
+
+      it('filtreler admin olmayan kullanıcıya kapalı kalır', async () => {
+        const res = await listUsers({ search: 'fatma' }, customerToken);
+        expect(res.status).to.equal(403);
+      });
+    });
   });
 
   describe('PATCH /users/:id/toggle-active (Admin)', () => {

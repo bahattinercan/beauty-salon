@@ -1,8 +1,15 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
+const { Op } = require('sequelize');
+const { sequelize } = require('../config/database');
 const { User } = require('../models');
 const { successResponse, paginate, paginatedResponse } = require('../utils/helpers');
 const { sendEmailChangeOtp } = require('../utils/mailer');
+
+/** `User.role` ENUM değerleri; API'ye sorgu parametresi olarak da kabul edilir. */
+const USER_ROLE_VALUES = ['CUSTOMER', 'SALON_OWNER', 'ADMIN'];
+/** Arama terimi üst sınırı — `/admin/*` sorgu doğrulayıcılarındaki sınırla aynı. */
+const SEARCH_MAX_LENGTH = 100;
 
 // GET /users/me
 const getProfile = async (req, res, next) => {
@@ -38,11 +45,46 @@ const updateProfile = async (req, res, next) => {
 };
 
 // GET /users (Admin)
+//
+// #28 — arama ve rol filtresi SUNUCUDA uygulanır: istemci yalnız o sayfanın on
+// satırını süzerse sonuç "kullanıcı yok" diye yalan söylüyordu ve başlıktaki
+// global sayı tabloyla çelişiyordu. `meta.total` artık filtrelenmiş kümenin
+// sayısıdır (`/admin/salons` ve `/admin/reviews` ile aynı sözleşme).
 const getAllUsers = async (req, res, next) => {
   try {
     const { limit, offset, page } = paginate(req.query.page, req.query.limit);
+    const { search, role } = req.query;
+
+    // Sınırda doğrulama: geçersiz rol/uzun arama sessizce yutulmaz, 400 döner.
+    if (role !== undefined && role !== '' && !USER_ROLE_VALUES.includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: `role ${USER_ROLE_VALUES.join(', ')} değerlerinden biri olmalıdır`,
+      });
+    }
+    if (search !== undefined && (typeof search !== 'string' || search.length > SEARCH_MAX_LENGTH)) {
+      return res.status(400).json({
+        success: false,
+        message: `search en fazla ${SEARCH_MAX_LENGTH} karakter olabilir`,
+      });
+    }
+
+    const conditions = [];
+    if (typeof role === 'string' && role !== '') conditions.push({ role });
+    const term = typeof search === 'string' ? search.trim() : '';
+    if (term !== '') {
+      // Ad/e-posta/telefonda büyük-küçük harf duyarsız arama. `sequelize.col()`
+      // DB kolon adı bekler (`fullName` → `full_name`), model attribute'u değil.
+      const like = `%${term.toLowerCase()}%`;
+      const lowerLike = (column) =>
+        sequelize.where(sequelize.fn('LOWER', sequelize.col(column)), { [Op.like]: like });
+      conditions.push({ [Op.or]: [lowerLike('full_name'), lowerLike('email'), lowerLike('phone')] });
+    }
+
+    const where = conditions.length ? { [Op.and]: conditions } : {};
 
     const { count, rows } = await User.findAndCountAll({
+      where,
       attributes: ['id', 'email', 'fullName', 'phone', 'role', 'isActive', 'isVerified', 'createdAt'],
       order: [['createdAt', 'DESC']],
       limit,

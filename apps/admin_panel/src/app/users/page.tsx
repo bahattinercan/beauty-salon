@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Power, PowerOff, Search } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, isUnauthorized } from '@/lib/api';
 import PageHeader from '@/components/shell/PageHeader';
 import Button from '@/components/ui/Button';
 import DataTable, { type Column } from '@/components/ui/DataTable';
@@ -16,6 +16,7 @@ import Badge, {
 import Tabs from '@/components/ui/Tabs';
 import { Input } from '@/components/ui/Field';
 import { ErrorState } from '@/components/ui/States';
+import useDebouncedValue from '@/lib/useDebouncedValue';
 import type { Locale } from '@/lib/i18n';
 import type { UserRole } from '@/lib/enums';
 import { useI18n } from '@/providers/LocaleProvider';
@@ -65,6 +66,7 @@ export default function UsersPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
+  const [reloadKey, setReloadKey] = useState(0);
   const [users, setUsers] = useState<ApiUser[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -72,26 +74,69 @@ export default function UsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
-  const fetchUsers = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await apiFetch<ApiResponse>(`/users?page=${currentPage}&limit=${ITEMS_PER_PAGE}`);
-      setUsers(res.success && res.data ? res.data.data || [] : []);
-      if (res.success && res.data) {
-        setTotalPages(res.data.meta.totalPages);
-        setTotalCount(res.data.meta.total);
+  // Arama 300ms debounce (salons/reviews deseni): girdi takılmaz, istek gecikmiş
+  // değerle atılır. Rol filtresi anında uygulanır.
+  const debouncedSearch = useDebouncedValue(searchQuery.trim(), 300);
+
+  /**
+   * #28 — filtre SUNUCUDA: `search`/`role` istek parametresidir, istemci yalnız
+   * o sayfanın dilimini süzmez. Böylece `meta.total` filtrelenmiş kümenin sayısı
+   * olur ve başlıktaki sayı tabloyla çelişmez.
+   */
+  const apiQuery = useMemo(() => {
+    const params = new URLSearchParams({
+      page: String(currentPage),
+      limit: String(ITEMS_PER_PAGE),
+    });
+    if (debouncedSearch) params.set('search', debouncedSearch);
+    if (filter !== 'ALL') params.set('role', filter);
+    return params.toString();
+  }, [currentPage, debouncedSearch, filter]);
+
+  /** "Eşleşme yok" boş durumu yalnız filtre açıkken anlamlı; filtresizde genel boş mesaj basılır. */
+  const hasFilters = debouncedSearch !== '' || filter !== 'ALL';
+
+  const fetchUsers = useCallback(
+    async (search: string, signal: AbortSignal) => {
+      try {
+        setLoading(true);
+        setError(null);
+        const res = await apiFetch<ApiResponse>(`/users?${search}`, { signal });
+        // İptal edilen istek state yazmaz: yavaş cevap yeni filtreyi ezmesin.
+        if (signal.aborted) return;
+        if (res.success && res.data) {
+          setUsers(res.data.data || []);
+          setTotalPages(res.data.meta.totalPages);
+          setTotalCount(res.data.meta.total);
+        }
+      } catch (err: unknown) {
+        if (signal.aborted) return;
+        // 401: `apiFetch` oturumu temizleyip /login'e yönlendirdi (#24).
+        if (isUnauthorized(err)) return;
+        setError(err instanceof Error ? err.message : t('pages.users.errorLoad'));
+      } finally {
+        if (!signal.aborted) setLoading(false);
       }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('pages.users.errorLoad'));
-    } finally {
-      setLoading(false);
-    }
-  }, [currentPage, t]);
+    },
+    [t]
+  );
 
   useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
+    const controller = new AbortController();
+    void fetchUsers(apiQuery, controller.signal);
+    return () => controller.abort();
+  }, [apiQuery, fetchUsers, reloadKey]);
+
+  /** Filtre değişimi sayfayı 1'e döndürür: daraltma sayfa 5'te kalırsa boş dilim görünür. */
+  const changeSearch = (value: string) => {
+    setSearchQuery(value);
+    setCurrentPage(1);
+  };
+
+  const changeFilter = (value: Filter) => {
+    setFilter(value);
+    setCurrentPage(1);
+  };
 
   const handleToggleStatus = async (userId: string) => {
     try {
@@ -104,16 +149,6 @@ export default function UsersPage() {
       setTogglingId(null);
     }
   };
-
-  const filtered = users.filter((user) => {
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      !q ||
-      user.fullName.toLowerCase().includes(q) ||
-      user.email.toLowerCase().includes(q) ||
-      !!user.phone?.includes(searchQuery);
-    return matchesSearch && (filter === 'ALL' || user.role === filter);
-  });
 
   const rowActions = (user: ApiUser) => (
     <Button
@@ -133,8 +168,7 @@ export default function UsersPage() {
     </Button>
   );
 
-  const columns: Column<ApiUser>[] = [
-    {
+  const columns: Column<ApiUser>[] = [    {
       key: 'user',
       header: t('pages.users.columns.user'),
       mobile: 'primary',
@@ -190,7 +224,7 @@ export default function UsersPage() {
         title={t('pages.users.title')}
         subtitle={t('pages.users.subtitle', { count: totalCount })}
         actions={
-          <Button variant="outline" size="sm" onClick={fetchUsers}>
+          <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
             {t('pages.users.refresh')}
           </Button>
         }
@@ -200,14 +234,14 @@ export default function UsersPage() {
         <Input
           icon={Search}
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={(e) => changeSearch(e.target.value)}
           placeholder={t('pages.users.searchPlaceholder')}
           aria-label={t('pages.users.searchAriaLabel')}
         />
         <Tabs<Filter>
           ariaLabel={t('pages.users.filterAriaLabel')}
           value={filter}
-          onChange={setFilter}
+          onChange={changeFilter}
           items={[
             { value: 'ALL', label: t('pages.users.filterAll') },
             { value: 'CUSTOMER', label: t('pages.users.filterCustomers') },
@@ -216,17 +250,19 @@ export default function UsersPage() {
         />
       </div>
 
-      {error ? <ErrorState message={error} onRetry={fetchUsers} /> : null}
+      {error ? (
+        <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />
+      ) : null}
 
       <DataTable<ApiUser>
-        rows={filtered}
+        rows={users}
         columns={columns}
         rowKey={(u) => u.id}
         loading={loading}
         actions={rowActions}
         minWidthClass="min-w-[42rem]"
-        emptyTitle={t('pages.users.emptyTitle')}
-        emptyDescription={t('pages.users.emptyDescription')}
+        emptyTitle={hasFilters ? t('pages.users.emptyTitle') : undefined}
+        emptyDescription={hasFilters ? t('pages.users.emptyDescription') : undefined}
       />
 
       <Pagination page={currentPage} totalPages={totalPages} onPage={setCurrentPage} />

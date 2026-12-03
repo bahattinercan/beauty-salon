@@ -6,7 +6,7 @@
  *  - `initialMode="tr"` iken Türkçe başlık/etiketler ve `20 Eylül 2026`,
  *  - `initialMode="en"` iken İngilizce başlık/etiketler ve `September 20, 2026`.
  */
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const { apiFetchMock } = vi.hoisted(() => ({ apiFetchMock: vi.fn() }));
@@ -15,6 +15,7 @@ vi.mock('@/lib/api', () => ({ apiFetch: apiFetchMock, uploadFile: vi.fn() }));
 
 import UsersPage from '@/app/users/page';
 import LocaleProvider from '@/providers/LocaleProvider';
+import type { UserRole } from '@/lib/enums';
 
 const apiUsers = [
   {
@@ -76,5 +77,156 @@ describe('UsersPage i18n ve tarih biçimlendirmesi', () => {
     expect(within(table).getByText('Salon Owner')).toBeTruthy();
     expect(within(table).getByText('September 20, 2026')).toBeTruthy();
     expect(within(table).queryByText('20 Eylül 2026')).toBeNull();
+  });
+});
+
+/**
+ * #28 — arama ve rol filtresi SUNUCUDA uygulanır. Kapsam: istek parametreleri
+ * (`search`, `role`, `page`), filtre değişiminde sayfanın 1'e dönmesi, sunucunun
+ * döndürdüğü satırların istemcide yeniden süzülmemesi (aksi halde sayfa 1 dışındaki
+ * kullanıcı "yok" görünür) ve başlıktaki sayının filtrelenmiş kümeyle eşleşmesi.
+ */
+describe('UsersPage — sunucu tarafı filtreleme (#28)', () => {
+  interface Row {
+    id: string;
+    fullName: string;
+    email: string;
+    phone: string | null;
+    role: UserRole;
+    isActive: boolean;
+    isVerified: boolean;
+    createdAt: string;
+  }
+
+  function makeUser(id: string, fullName: string, role: UserRole = 'CUSTOMER'): Row {
+    return {
+      id,
+      fullName,
+      email: `${id}@test.com`,
+      phone: null,
+      role,
+      isActive: true,
+      isVerified: true,
+      createdAt: '2026-09-20T08:30:00.000Z',
+    };
+  }
+
+  const page = (rows: Row[], meta: { total: number; page: number; limit: number; totalPages: number }) => ({
+    success: true,
+    data: { data: rows, meta },
+  });
+
+  const lastUrl = () => String(apiFetchMock.mock.calls[apiFetchMock.mock.calls.length - 1][0]);
+
+  test('arama terimi istek parametresi olur ve sayfayı 1e döndürür', async () => {
+    apiFetchMock.mockResolvedValue(page([makeUser('u1', 'Elif Şahin')], { total: 1, page: 1, limit: 10, totalPages: 1 }));
+    render(
+      <LocaleProvider initialMode="tr">
+        <UsersPage />
+      </LocaleProvider>
+    );
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+    expect(lastUrl()).toBe('/users?page=1&limit=10');
+
+    fireEvent.change(screen.getByLabelText('Kullanıcı ara'), { target: { value: 'elif' } });
+
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    expect(lastUrl()).toBe('/users?page=1&limit=10&search=elif');
+  });
+
+  test('rol sekmesi istek parametresi olur ve sayfayı 1e döndürür', async () => {
+    apiFetchMock.mockResolvedValue(page([makeUser('u1', 'Sayfa Bir')], { total: 55, page: 1, limit: 10, totalPages: 6 }));
+    render(
+      <LocaleProvider initialMode="tr">
+        <UsersPage />
+      </LocaleProvider>
+    );
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+
+    // Sayfa 2'ye geç: filtre değişimi bu sayfayı 1'e geri getirmeli.
+    fireEvent.click(screen.getByRole('button', { name: 'Sonraki sayfa' }));
+    await waitFor(() => expect(lastUrl()).toContain('page=2'));
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Salon Sahipleri' }));
+    await waitFor(() => expect(lastUrl()).toContain('role=SALON_OWNER'));
+    expect(lastUrl()).toBe('/users?page=1&limit=10&role=SALON_OWNER');
+  });
+
+  test('sunucunun döndürdüğü satırlar istemcide yeniden süzülmez', async () => {
+    // Sunucu, arama metnini içermeyen satırı döndürür: istemci `.filter()` kalsaydı
+    // satır gizlenir ve kullanıcı "bulunamadı" sanırdı (asıl hata buydu).
+    apiFetchMock
+      .mockResolvedValueOnce(
+        page([makeUser('u1', 'Sayfa Bir Kullanıcı')], { total: 3, page: 1, limit: 10, totalPages: 1 })
+      )
+      .mockResolvedValueOnce(
+        page([makeUser('u9', 'Başka Sayfadaki Kullanıcı')], { total: 1, page: 1, limit: 10, totalPages: 1 })
+      );
+
+    render(
+      <LocaleProvider initialMode="tr">
+        <UsersPage />
+      </LocaleProvider>
+    );
+    await waitFor(() =>
+      expect(within(screen.getByRole('table')).getByText('Sayfa Bir Kullanıcı')).toBeTruthy()
+    );
+
+    fireEvent.change(screen.getByLabelText('Kullanıcı ara'), { target: { value: 'zeynep' } });
+
+    await waitFor(
+      () =>
+        expect(within(screen.getByRole('table')).getByText('Başka Sayfadaki Kullanıcı')).toBeTruthy(),
+      { timeout: 3000 }
+    );
+    expect(within(screen.getByRole('table')).queryByText('Sayfa Bir Kullanıcı')).toBeNull();
+    // Başlıktaki sayı API'nin filtrelenmiş `meta.total` değeridir.
+    expect(screen.getByText('1 kullanıcı')).toBeTruthy();
+  });
+
+  test('sayfalama filtrelenmiş kümenin sayısını yansıtır', async () => {
+    apiFetchMock.mockResolvedValue(
+      page([makeUser('u1', 'Müşteri Bir'), makeUser('u2', 'Müşteri İki')], {
+        total: 12,
+        page: 1,
+        limit: 10,
+        totalPages: 2,
+      })
+    );
+    render(
+      <LocaleProvider initialMode="tr">
+        <UsersPage />
+      </LocaleProvider>
+    );
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Müşteriler' }));
+
+    await waitFor(() => expect(screen.getByText('Sayfa 1 / 2')).toBeTruthy());
+    expect(lastUrl()).toContain('role=CUSTOMER');
+  });
+
+  test('filtre sonucu boşsa "kullanıcı bulunamadı" boş durumu basılır', async () => {
+    apiFetchMock
+      .mockResolvedValueOnce(
+        page([makeUser('u1', 'Dolu Sayfa')], { total: 1, page: 1, limit: 10, totalPages: 1 })
+      )
+      .mockResolvedValueOnce(page([], { total: 0, page: 1, limit: 10, totalPages: 0 }));
+
+    render(
+      <LocaleProvider initialMode="tr">
+        <UsersPage />
+      </LocaleProvider>
+    );
+    await waitFor(() =>
+      expect(within(screen.getByRole('table')).getByText('Dolu Sayfa')).toBeTruthy()
+    );
+
+    fireEvent.change(screen.getByLabelText('Kullanıcı ara'), { target: { value: 'yok' } });
+
+    await waitFor(() => expect(screen.getByText('Kullanıcı bulunamadı')).toBeTruthy(), {
+      timeout: 3000,
+    });
+    expect(screen.getByText('0 kullanıcı')).toBeTruthy();
   });
 });
