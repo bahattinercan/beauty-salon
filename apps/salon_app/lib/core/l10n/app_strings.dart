@@ -18,6 +18,7 @@ class S {
   String get navTeam        => isEn ? 'Team'         : 'Ekip';
   String get navReviews     => isEn ? 'Reviews'      : 'Yorumlar';
   String get navMySalon     => isEn ? 'My Salon'     : 'Salonum';
+  String get navProducts    => isEn ? 'Products'     : 'Ürünler';
 
   // ── Auth ───────────────────────────────────────────────────────────────────
   String get appTitle         => isEn ? 'Salon Management'                    : 'Salon Yönetimi';
@@ -203,6 +204,25 @@ class S {
   String get priceLabel         => isEn ? 'Price (₺)'                : 'Fiyat (₺)';
   String get descriptionOptional=> isEn ? 'Description (optional)'   : 'Açıklama (opsiyonel)';
   String get minAbbr            => isEn ? 'min'                      : 'dk';
+
+  // ── Products ───────────────────────────────────────────────────────────────
+  String get productManagement   => isEn ? 'Product Management'      : 'Ürün Yönetimi';
+  String get noProductsYet       => isEn ? 'No products yet'          : 'Henüz ürün eklenmemiş';
+  String get addProduct          => isEn ? 'Add Product'             : 'Ürün Ekle';
+  String get editProductTitle    => isEn ? 'Edit Product'            : 'Ürünü Düzenle';
+  String get productName         => isEn ? 'Product Name'            : 'Ürün Adı';
+  String get productCategoryLabel=> isEn ? 'Category (optional)'     : 'Kategori (opsiyonel)';
+  String get stockLabel          => isEn ? 'Stock'                   : 'Stok';
+  String get stockRequired       => isEn ? 'Stock is required'        : 'Stok gerekli';
+  String stockInvalid(int min) => isEn
+      ? 'Stock must be $min or greater and a whole number'
+      : 'Stok $min veya daha büyük bir tam sayı olmalı';
+  String stockCount(int quantity) => isEn ? 'Stock: $quantity'       : 'Stok: $quantity';
+  String get deactivateProductTitle => isEn ? 'Deactivate Product'    : 'Ürünü Pasife Al';
+  String deactivateProductBody(String name) => isEn
+      ? '"$name" will be deactivated and will no longer be listed. Continue?'
+      : '"$name" pasife alınacak ve listeden kalkacak. Devam edilsin mi?';
+  String get productDeactivated  => isEn ? 'Product deactivated'      : 'Ürün pasife alındı';
 
   // ── Reviews ────────────────────────────────────────────────────────────────
   String get reviewsTitle       => isEn ? 'Reviews'                  : 'Yorumlar';

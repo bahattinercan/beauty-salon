@@ -13,8 +13,9 @@ class SalonMainScaffold extends StatelessWidget {
     if (location.startsWith('/dashboard')) return 0;
     if (location.startsWith('/appointments')) return 1;
     if (location.startsWith('/staff') || location.startsWith('/services')) return 2;
-    if (location.startsWith('/reviews')) return 3;
-    if (location.startsWith('/salon-profile')) return 4;
+    if (location.startsWith('/products')) return 3;
+    if (location.startsWith('/reviews')) return 4;
+    if (location.startsWith('/salon-profile')) return 5;
     return 0;
   }
 
@@ -23,8 +24,9 @@ class SalonMainScaffold extends StatelessWidget {
       case 0: context.go('/dashboard');
       case 1: context.go('/appointments');
       case 2: context.go('/staff');
-      case 3: context.go('/reviews');
-      case 4: context.go('/salon-profile');
+      case 3: context.go('/products');
+      case 4: context.go('/reviews');
+      case 5: context.go('/salon-profile');
     }
   }
 
@@ -49,6 +51,7 @@ class SalonMainScaffold extends StatelessWidget {
             BottomNavigationBarItem(icon: const Icon(Icons.dashboard_outlined), activeIcon: const Icon(Icons.dashboard), label: s.navDashboard),
             BottomNavigationBarItem(icon: const Icon(Icons.calendar_today_outlined), activeIcon: const Icon(Icons.calendar_today), label: s.navAppointments),
             BottomNavigationBarItem(icon: const Icon(Icons.people_outline), activeIcon: const Icon(Icons.people), label: s.navTeam),
+            BottomNavigationBarItem(icon: const Icon(Icons.inventory_2_outlined), activeIcon: const Icon(Icons.inventory_2), label: s.navProducts),
             BottomNavigationBarItem(icon: const Icon(Icons.rate_review_outlined), activeIcon: const Icon(Icons.rate_review), label: s.navReviews),
             BottomNavigationBarItem(icon: const Icon(Icons.store_outlined), activeIcon: const Icon(Icons.store), label: s.navMySalon),
           ],

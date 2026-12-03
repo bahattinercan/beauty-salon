@@ -9,6 +9,7 @@ import '../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../features/appointments/presentation/screens/salon_appointments_screen.dart';
 import '../features/staff/presentation/screens/staff_management_screen.dart';
 import '../features/services/presentation/screens/service_management_screen.dart';
+import '../features/products/presentation/screens/product_management_screen.dart';
 import '../features/reviews/presentation/screens/salon_reviews_screen.dart';
 import '../features/profile/presentation/screens/salon_profile_screen.dart';
 import '../features/notifications/presentation/screens/notifications_screen.dart';
@@ -89,6 +90,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/services',
             pageBuilder: (context, state) => const NoTransitionPage(child: ServiceManagementScreen()),
+          ),
+          GoRoute(
+            path: '/products',
+            pageBuilder: (context, state) => const NoTransitionPage(child: ProductManagementScreen()),
           ),
           GoRoute(
             path: '/reviews',
