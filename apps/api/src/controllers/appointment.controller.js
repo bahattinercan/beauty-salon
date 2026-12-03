@@ -1,4 +1,4 @@
-const { Op } = require('sequelize');
+const { Op, fn, col } = require('sequelize');
 const { sequelize } = require('../config/database');
 const { Appointment, AppointmentService, Service, Staff, Salon, StaffService, User } = require('../models');
 const { successResponse, paginate, paginationMeta } = require('../utils/helpers');
@@ -395,6 +395,89 @@ const getSalonAppointments = async (req, res, next) => {
   }
 };
 
+// GET /salons/:salonId/customers — salonun müşterileri (#2).
+//
+// Ayrı bir müşteri tablosu yok: liste salonun randevularından türetilir. Ziyaret
+// geçmişi olan kullanıcılar tekilleştirilir, son ziyaret tarihine göre sıralanır
+// ve `paginate`/`paginationMeta` sözleşmesiyle sayfalanır. Sahiplik kontrolü
+// randevu listesiyle aynıdır: SALON_OWNER yalnız kendi salonunu okur, ADMIN her
+// salonu okur.
+const getSalonCustomers = async (req, res, next) => {
+  try {
+    const { page, limit, offset } = paginate(req.query.page, req.query.limit);
+
+    const salon = await Salon.findByPk(req.params.salonId, { attributes: ['id', 'ownerId'] });
+    if (!salon) {
+      return res.status(404).json({ success: false, message: 'Salon bulunamadı' });
+    }
+    if (req.user.role === 'SALON_OWNER' && salon.ownerId !== req.user.id) {
+      return res
+        .status(403)
+        .json({ success: false, message: 'Bu salonun müşterilerini görüntüleme yetkiniz yok' });
+    }
+
+    // Müşteri başına son ziyaret + randevu sayısı tek sorguda gelir
+    const aggregates = await Appointment.findAll({
+      where: { salonId: salon.id },
+      attributes: [
+        'customerId',
+        [fn('MAX', col('date')), 'lastVisitDate'],
+        [fn('COUNT', col('id')), 'appointmentCount'],
+      ],
+      group: ['customerId'],
+      raw: true,
+    });
+
+    if (aggregates.length === 0) {
+      return successResponse(res, [], 200, paginationMeta(0, page, limit));
+    }
+
+    const users = await User.findAll({
+      where: { id: { [Op.in]: aggregates.map((row) => row.customerId) } },
+      attributes: ['id', 'fullName', 'email', 'phone'],
+    });
+    const userById = new Map(users.map((user) => [user.id, user]));
+
+    // DATEONLY kolonu raw sorguda string ya da Date dönebilir: tek biçime indir
+    const asDateString = (value) => (value instanceof Date
+      ? value.toISOString().split('T')[0]
+      : String(value ?? '').split('T')[0]);
+
+    const search = String(req.query.search || '').trim().toLocaleLowerCase('tr');
+
+    const customers = aggregates
+      .map((row) => {
+        const user = userById.get(row.customerId);
+        if (!user) return null;
+        return {
+          id: user.id,
+          fullName: user.fullName,
+          email: user.email || null,
+          phone: user.phone || null,
+          appointmentCount: Number(row.appointmentCount),
+          lastVisitDate: asDateString(row.lastVisitDate),
+        };
+      })
+      .filter(Boolean)
+      .filter((customer) => !search
+        || [customer.fullName, customer.email, customer.phone]
+          .some((value) => String(value || '').toLocaleLowerCase('tr').includes(search)))
+      .sort((a, b) => {
+        if (a.lastVisitDate === b.lastVisitDate) return a.fullName.localeCompare(b.fullName);
+        return a.lastVisitDate < b.lastVisitDate ? 1 : -1;
+      });
+
+    successResponse(
+      res,
+      customers.slice(offset, offset + limit),
+      200,
+      paginationMeta(customers.length, page, limit)
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
 // PATCH /appointments/:id/status (Salon owner)
 const updateStatus = async (req, res, next) => {
   try {
@@ -514,4 +597,12 @@ const cancel = async (req, res, next) => {
   }
 };
 
-module.exports = { create, getAvailableSlots, getMyAppointments, getSalonAppointments, updateStatus, cancel };
+module.exports = {
+  create,
+  getAvailableSlots,
+  getMyAppointments,
+  getSalonAppointments,
+  getSalonCustomers,
+  updateStatus,
+  cancel,
+};

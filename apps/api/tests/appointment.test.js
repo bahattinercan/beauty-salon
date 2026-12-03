@@ -33,13 +33,14 @@ async function makeAppointment(status, customer, salon, staff, service) {
 
 describe('Appointment API', () => {
   let data;
-  let customer, owner1, owner2, admin, salon1, salon2, staff1, staff2, service1;
+  let customer, customer2, owner1, owner2, admin, salon1, salon2, staff1, staff2, service1;
   let customerToken;
 
   before(async () => {
     await syncDB();
     data = await seedTestData();
     customer = data.users.customer;
+    customer2 = data.users.customer2;
     owner1 = data.users.owner1;
     owner2 = data.users.owner2;
     admin = data.users.admin;
@@ -1146,6 +1147,129 @@ describe('Appointment API', () => {
 
       expect(res.status).to.equal(200);
       expect(res.body.meta.limit).to.equal(100);
+    });
+  });
+
+  describe('GET /salons/:salonId/customers (#2)', () => {
+    it('salonun randevu geçmişi olan müşterileri tekilleştirerek döner', async () => {
+      const res = await supertest(app)
+        .get(`/api/v1/salons/${salon1.id}/customers`)
+        .set('Authorization', `Bearer ${createToken(owner1)}`);
+
+      expect(res.status, JSON.stringify(res.body)).to.equal(200);
+      expect(res.body).to.have.property('success', true);
+      expect(res.body.data).to.be.an('array').with.length.greaterThan(0);
+
+      const ids = res.body.data.map((customer) => customer.id);
+      // Tekilleştirme: aynı müşteri iki randevusu olsa da bir kez döner
+      expect(new Set(ids).size).to.equal(ids.length);
+      expect(ids).to.include(customer.id);
+      expect(ids).to.include(customer2.id);
+
+      res.body.data.forEach((customerRow) => {
+        expect(customerRow).to.have.property('id');
+        expect(customerRow.fullName).to.be.a('string').and.not.empty;
+        expect(customerRow.appointmentCount).to.be.at.least(1);
+        expect(customerRow.lastVisitDate).to.match(/^\d{4}-\d{2}-\d{2}$/);
+      });
+
+      // Sözleşme: data dizi kalır, sayfa bilgisi meta ile gelir
+      expect(res.body.meta).to.include({ page: 1, limit: 20 });
+      expect(res.body.meta.total).to.equal(res.body.data.length);
+    });
+
+    it('yalnız o salonun müşterilerini döner', async () => {
+      const { Appointment } = require('../src/models');
+
+      // salon2'de randevusu olan müşteri salon1 listesine sızmamalı
+      const salon1CustomerIds = (
+        await Appointment.findAll({ where: { salonId: salon1.id }, attributes: ['customerId'], raw: true })
+      ).map((row) => row.customerId);
+
+      const res = await supertest(app)
+        .get(`/api/v1/salons/${salon1.id}/customers`)
+        .set('Authorization', `Bearer ${createToken(owner1)}`)
+        .query({ limit: 100 });
+
+      expect(res.status).to.equal(200);
+      res.body.data.forEach((customerRow) => {
+        expect(salon1CustomerIds).to.include(customerRow.id);
+      });
+    });
+
+    it('başka salonun sahibine 403 döner', async () => {
+      // Kontrol: salon2'nin gerçek sahibi okuyabiliyor
+      const ownRes = await supertest(app)
+        .get(`/api/v1/salons/${salon2.id}/customers`)
+        .set('Authorization', `Bearer ${createToken(owner2)}`);
+      expect(ownRes.status).to.equal(200);
+      expect(ownRes.body.data).to.be.an('array');
+
+      const res = await supertest(app)
+        .get(`/api/v1/salons/${salon2.id}/customers`)
+        .set('Authorization', `Bearer ${createToken(owner1)}`);
+
+      expect(res.status).to.equal(403);
+      expect(res.body).to.have.property('success', false);
+      expect(res.body.message).to.be.a('string').and.not.empty;
+      expect(res.body).to.not.have.property('data');
+    });
+
+    it('müşteri rolündeki kullanıcıya 403 döner', async () => {
+      const res = await supertest(app)
+        .get(`/api/v1/salons/${salon1.id}/customers`)
+        .set('Authorization', `Bearer ${customerToken}`);
+
+      expect(res.status).to.equal(403);
+      expect(res.body).to.have.property('success', false);
+    });
+
+    it('kimlik doğrulama olmadan 401 döner', async () => {
+      const res = await supertest(app).get(`/api/v1/salons/${salon1.id}/customers`);
+      expect(res.status).to.equal(401);
+    });
+
+    it('search ad üzerinde filtreler', async () => {
+      const res = await supertest(app)
+        .get(`/api/v1/salons/${salon1.id}/customers`)
+        .set('Authorization', `Bearer ${createToken(owner1)}`)
+        .query({ search: customer2.fullName.split(' ')[0] });
+
+      expect(res.status).to.equal(200);
+      expect(res.body.data).to.be.an('array');
+      expect(res.body.data.every((row) => row.fullName.includes(customer2.fullName.split(' ')[0]))).to.equal(true);
+      expect(res.body.data.map((row) => row.id)).to.include(customer2.id);
+      expect(res.body.data.map((row) => row.id)).to.not.include(customer.id);
+      expect(res.body.meta.total).to.equal(res.body.data.length);
+    });
+
+    it('sayfalama meta döner ve limit 100 üstünde kırpılır', async () => {
+      const firstPage = await supertest(app)
+        .get(`/api/v1/salons/${salon1.id}/customers`)
+        .set('Authorization', `Bearer ${createToken(owner1)}`)
+        .query({ limit: 1 });
+
+      expect(firstPage.status).to.equal(200);
+      expect(firstPage.body.data).to.have.length(1);
+      expect(firstPage.body.meta).to.include({ page: 1, limit: 1 });
+      expect(firstPage.body.meta.total).to.be.at.least(2);
+
+      const capped = await supertest(app)
+        .get(`/api/v1/salons/${salon1.id}/customers`)
+        .set('Authorization', `Bearer ${createToken(owner1)}`)
+        .query({ limit: 500 });
+
+      expect(capped.status).to.equal(200);
+      expect(capped.body.meta.limit).to.equal(100);
+    });
+
+    it('olmayan salon için 404 döner', async () => {
+      const res = await supertest(app)
+        .get('/api/v1/salons/00000000-0000-4000-8000-000000000000/customers')
+        .set('Authorization', `Bearer ${createToken(owner1)}`);
+
+      expect(res.status).to.equal(404);
+      expect(res.body.message).to.equal('Salon bulunamadı');
     });
   });
 });
