@@ -14,6 +14,7 @@ import Badge, {
   localizeStatusMap,
 } from '@/components/ui/Badge';
 import Tabs from '@/components/ui/Tabs';
+import Dialog from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Field';
 import { ErrorState } from '@/components/ui/States';
 import useDebouncedValue from '@/lib/useDebouncedValue';
@@ -73,6 +74,8 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<ApiUser | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   // Arama 300ms debounce (salons/reviews deseni): girdi takılmaz, istek gecikmiş
   // değerle atılır. Rol filtresi anında uygulanır.
@@ -138,23 +141,42 @@ export default function UsersPage() {
     setCurrentPage(1);
   };
 
-  const handleToggleStatus = async (userId: string) => {
+  const handleToggleStatus = async (user: ApiUser) => {
+    const willDeactivate = user.isActive;
     try {
-      setTogglingId(userId);
-      await apiFetch(`/users/${userId}/toggle-active`, { method: 'PATCH' });
-      setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, isActive: !u.isActive } : u)));
+      setTogglingId(user.id);
+      setNotice(null);
+      await apiFetch(`/users/${user.id}/toggle-active`, { method: 'PATCH' });
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, isActive: !u.isActive } : u)));
+      setConfirmTarget(null);
+      setNotice({
+        kind: 'success',
+        text: willDeactivate
+          ? t('pages.users.noticeDeactivated', { name: user.fullName })
+          : t('pages.users.noticeActivated', { name: user.fullName }),
+      });
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : t('pages.users.errorToggle'));
+      // #30 — `alert()` yok: hata sayfanın canlı bölgesinden duyurulur, diyalog
+      // açık kalır (kullanıcı tekrar deneyebilir ya da vazgeçebilir).
+      setNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : t('pages.users.errorToggle'),
+      });
     } finally {
       setTogglingId(null);
     }
   };
 
+  // Diyalog kapanışları sabit referans: `Dialog` effect'i `onClose` kimliğine bağlı.
+  const closeConfirm = useCallback(() => setConfirmTarget(null), []);
+
   const rowActions = (user: ApiUser) => (
     <Button
       variant={user.isActive ? 'danger' : 'outline'}
       size="sm"
-      onClick={() => handleToggleStatus(user.id)}
+      // #30 — tek tıkla PATCH yok: önce onay diyaloğu açılır.
+      onClick={() => setConfirmTarget(user)}
+      aria-haspopup="dialog"
       disabled={togglingId === user.id}
     >
       {togglingId === user.id ? (
@@ -168,7 +190,8 @@ export default function UsersPage() {
     </Button>
   );
 
-  const columns: Column<ApiUser>[] = [    {
+  const columns: Column<ApiUser>[] = [
+    {
       key: 'user',
       header: t('pages.users.columns.user'),
       mobile: 'primary',
@@ -250,6 +273,21 @@ export default function UsersPage() {
         />
       </div>
 
+      {/* #30 — canlı bölge HER ZAMAN DOM'da: başarı da hata da aynı yerden duyurulur, `alert()` yok. */}
+      <p
+        role="status"
+        aria-live="polite"
+        className={
+          notice
+            ? notice.kind === 'error'
+              ? 'mb-3 text-sm text-error'
+              : 'mb-3 text-sm text-fg-muted'
+            : 'sr-only'
+        }
+      >
+        {notice?.text ?? ''}
+      </p>
+
       {error ? (
         <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />
       ) : null}
@@ -266,6 +304,44 @@ export default function UsersPage() {
       />
 
       <Pagination page={currentPage} totalPages={totalPages} onPage={setCurrentPage} />
+
+      {/* #30 — onay diyaloğu: `PATCH /users/:id/toggle-active` yalnız buradan gider. */}
+      <Dialog
+        open={confirmTarget !== null}
+        onClose={closeConfirm}
+        title={
+          confirmTarget?.isActive
+            ? t('pages.users.confirmDeactivateTitle')
+            : t('pages.users.confirmActivateTitle')
+        }
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={closeConfirm} disabled={togglingId !== null}>
+              {t('pages.users.cancel')}
+            </Button>
+            <Button
+              variant={confirmTarget?.isActive ? 'danger' : 'primary'}
+              disabled={togglingId !== null}
+              onClick={() => {
+                if (confirmTarget) void handleToggleStatus(confirmTarget);
+              }}
+            >
+              {togglingId !== null ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : null}
+              {confirmTarget?.isActive
+                ? t('pages.users.confirmDeactivate')
+                : t('pages.users.confirmActivate')}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-fg-muted">
+          <span className="font-semibold text-fg">{confirmTarget?.fullName}</span>{' '}
+          {t('pages.users.confirmBody')}
+        </p>
+      </Dialog>
     </>
   );
 }

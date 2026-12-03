@@ -58,6 +58,15 @@ export const tr = {
     emptyDescription: 'Arama veya rol filtresini değiştirin.',
     errorLoad: 'Kullanıcılar yüklenirken bir hata oluştu',
     errorToggle: 'Durum güncellenemedi',
+    confirmDeactivateTitle: 'Hesabı pasife al',
+    confirmActivateTitle: 'Hesabı aktifleştir',
+    confirmBody:
+      'hesabının durumu hemen değiştirilecek. Pasife alınan kullanıcı ürüne erişemez. Devam edilsin mi?',
+    confirmDeactivate: 'Pasife al',
+    confirmActivate: 'Aktifleştir',
+    cancel: 'Vazgeç',
+    noticeDeactivated: '{name} pasife alındı',
+    noticeActivated: '{name} aktifleştirildi',
   },
   salons: {
     title: 'Salon Yönetimi',
@@ -125,6 +134,15 @@ export const en: typeof tr = {
     emptyDescription: 'Change the search or role filter.',
     errorLoad: 'An error occurred while loading users',
     errorToggle: 'Status could not be updated',
+    confirmDeactivateTitle: 'Deactivate account',
+    confirmActivateTitle: 'Activate account',
+    confirmBody:
+      'account status will change immediately. A deactivated user cannot access the product. Continue?',
+    confirmDeactivate: 'Deactivate',
+    confirmActivate: 'Activate',
+    cancel: 'Cancel',
+    noticeDeactivated: '{name} was deactivated',
+    noticeActivated: '{name} was activated',
   },
   salons: {
     title: 'Salon Management',

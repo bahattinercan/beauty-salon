@@ -6,7 +6,7 @@
  *  - `initialMode="tr"` iken Türkçe başlık/etiketler ve `20 Eylül 2026`,
  *  - `initialMode="en"` iken İngilizce başlık/etiketler ve `September 20, 2026`.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const { apiFetchMock } = vi.hoisted(() => ({ apiFetchMock: vi.fn() }));
@@ -228,5 +228,140 @@ describe('UsersPage — sunucu tarafı filtreleme (#28)', () => {
       timeout: 3000,
     });
     expect(screen.getByText('0 kullanıcı')).toBeTruthy();
+  });
+});
+
+/**
+ * #30 — durum değiştirme (pasife alma/aktifleştirme) ONAY ister ve sonucunu
+ * sayfanın canlı bölgesinden duyurur. Kapsam: diyalog açılışı, vazgeçmenin istek
+ * göndermemesi, onayın tam bir `PATCH` göndermesi, hatanın `role=status`
+ * bölgesinde görünmesi ve istek sürerken çift tıkla ikinci istek atılmaması.
+ */
+describe('UsersPage — durum değiştirme onayı (#30)', () => {
+  const activeUser = {
+    id: 'user-1',
+    fullName: 'Zeynep Kaya',
+    email: 'zeynep@test.com',
+    phone: '+90 532 000 00 00',
+    role: 'CUSTOMER' as const,
+    isActive: true,
+    isVerified: true,
+    createdAt: '2026-09-20T08:30:00.000Z',
+  };
+
+  const listResponse = {
+    success: true,
+    data: { data: [activeUser], meta: { total: 1, page: 1, limit: 10, totalPages: 1 } },
+  };
+
+  const renderPage = () =>
+    render(
+      <LocaleProvider initialMode="tr">
+        <UsersPage />
+      </LocaleProvider>
+    );
+
+  const rowButton = () =>
+    within(screen.getByRole('table')).getByRole('button', { name: 'Pasife al' });
+
+  const openDialog = async () => {
+    await waitFor(() => expect(screen.getByRole('table')).toBeTruthy());
+    fireEvent.click(rowButton());
+    return screen.getByRole('dialog', { name: 'Hesabı pasife al' });
+  };
+
+  beforeEach(() => {
+    apiFetchMock.mockReset();
+  });
+
+  test('düğme önce onay diyaloğu açar ve PATCH göndermez', async () => {
+    apiFetchMock.mockResolvedValue(listResponse);
+    renderPage();
+
+    const dialog = await openDialog();
+
+    expect(within(dialog).getByText('Zeynep Kaya')).toBeTruthy();
+    // Yalnız liste isteği: onay öncesi hiçbir PATCH yok.
+    expect(apiFetchMock).toHaveBeenCalledTimes(1);
+    expect(apiFetchMock.mock.calls[0][0]).toBe('/users?page=1&limit=10');
+  });
+
+  test('vazgeçmek istek göndermez ve satırı değiştirmez', async () => {
+    apiFetchMock.mockResolvedValue(listResponse);
+    renderPage();
+
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(apiFetchMock).toHaveBeenCalledTimes(1);
+    // Satır hâlâ "aktif": düğme pasife alma eylemini gösteriyor.
+    expect(rowButton()).toBeTruthy();
+  });
+
+  test('onaylamak tek bir PATCH gönderir ve başarıyı canlı bölgeden duyurur', async () => {
+    apiFetchMock
+      .mockResolvedValueOnce(listResponse)
+      .mockResolvedValueOnce({ success: true, data: { id: activeUser.id, isActive: false } });
+    renderPage();
+
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Pasife al' }));
+
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(2));
+    expect(apiFetchMock.mock.calls[1][0]).toBe('/users/user-1/toggle-active');
+    expect(apiFetchMock.mock.calls[1][1]).toMatchObject({ method: 'PATCH' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('status').textContent).toBe('Zeynep Kaya pasife alındı');
+    // Satır artık "Aktifleştir" eylemini gösterir.
+    expect(
+      within(screen.getByRole('table')).getByRole('button', { name: 'Aktifleştir' })
+    ).toBeTruthy();
+  });
+
+  test('hata alert() yerine canlı bölgede duyurulur', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
+    apiFetchMock
+      .mockResolvedValueOnce(listResponse)
+      .mockRejectedValueOnce(new Error('Sunucu hatası'));
+    renderPage();
+
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Pasife al' }));
+
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Sunucu hatası'));
+    expect(alertSpy).not.toHaveBeenCalled();
+    // Diyalog açık kalır: kullanıcı tekrar deneyebilir.
+    expect(screen.getByRole('dialog', { name: 'Hesabı pasife al' })).toBeTruthy();
+  });
+
+  test('istek sürerken onay düğmesi devre dışıdır: çift tık ikinci istek göndermez', async () => {
+    let resolvePatch: (value: unknown) => void = () => undefined;
+    apiFetchMock
+      .mockResolvedValueOnce(listResponse)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolvePatch = resolve;
+          })
+      );
+    renderPage();
+
+    const dialog = await openDialog();
+    const confirm = within(dialog).getByRole('button', { name: 'Pasife al' });
+
+    fireEvent.click(confirm);
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(2));
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    expect(apiFetchMock).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      resolvePatch({ success: true, data: { id: activeUser.id, isActive: false } });
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
