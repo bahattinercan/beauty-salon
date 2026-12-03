@@ -97,14 +97,22 @@ class _NavSlot extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
 
+    // #41 — hedef en az 44x44: dokunma alanı pill'in iç yüksekliği kadar,
+    // küçük ekranda da alt sınırın altına düşmesin diye ConstrainedBox.
     return Semantics(
       button: true,
       selected: active,
       label: item.label,
+      onTap: onTap,
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: Column(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          // Görsel (ikon + etiket metni) dekoratif: düğüm etiketi yukarıda,
+          // aksi halde ekran okuyucu aynı etiketi iki kez okur (#41).
+          child: ExcludeSemantics(
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             AnimatedContainer(
@@ -138,6 +146,8 @@ class _NavSlot extends StatelessWidget {
               ),
             ),
           ],
+        ),
+          ),
         ),
       ),
     );

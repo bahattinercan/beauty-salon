@@ -31,16 +31,34 @@ class DiscoverSalonCard extends ConsumerWidget {
 
   const DiscoverSalonCard({super.key, required this.salon});
 
+  /// #41 — ekran okuyucu etiketi: ad + (varsa) puan + mesafe/konum.
+  /// Gövde metni ve rozetler dekoratiftir; kart tek bir düğme olarak okunur.
+  String get semanticsLabel {
+    final parts = <String>[
+      salon.name,
+      if (salon.reviewCount > 0) salon.ratingAvg.toStringAsFixed(1),
+      if (salon.distanceLabel.isNotEmpty) salon.distanceLabel,
+    ];
+    return parts.join(', ');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
     final s = S.of(context);
     final isFavorite =
         ref.watch(favoritesProvider).asData?.value.contains(salon.id) ?? false;
+    void openDetail() => context.pushNamed(RouteNames.salonDetail,
+        pathParameters: {'id': salon.id});
 
-    return GestureDetector(
-      onTap: () => context.pushNamed(RouteNames.salonDetail,
-          pathParameters: {'id': salon.id}),
+    return Semantics(
+      container: true,
+      button: true,
+      label: semanticsLabel,
+      onTap: openDetail,
+      child: GestureDetector(
+      onTap: openDetail,
+      behavior: HitTestBehavior.opaque,
       child: Container(
         decoration: BoxDecoration(
           color: colors.surface,
@@ -78,7 +96,8 @@ class DiscoverSalonCard extends ConsumerWidget {
               seed: salon.id,
               salonName: salon.name,
             ),
-            Padding(
+            ExcludeSemantics(
+            child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -135,8 +154,10 @@ class DiscoverSalonCard extends ConsumerWidget {
                 ],
               ),
             ),
+            ),
           ],
         ),
+      ),
       ),
     );
   }

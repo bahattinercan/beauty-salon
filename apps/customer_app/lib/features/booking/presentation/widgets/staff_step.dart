@@ -26,10 +26,21 @@ class StaffOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
 
+    // #41 — seçim yalnız renk + tik ile anlatılmıyor: ekran okuyucu düğmeyi
+    // "seçili/seçili değil" olarak duyuruyor. Rezervasyon mantığı değişmiyor.
+    final label = subtitle.isEmpty ? name : '$name, $subtitle';
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: GestureDetector(
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: isSelected,
+        label: label,
         onTap: onTap,
+        child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -47,7 +58,9 @@ class StaffOption extends StatelessWidget {
               ),
             ],
           ),
-          child: Row(
+          // Satır içeriği dekoratif: etiket yukarıdaki Semantics düğümünde.
+          child: ExcludeSemantics(
+            child: Row(
             children: [
               CircleAvatar(
                 radius: 24,
@@ -78,7 +91,9 @@ class StaffOption extends StatelessWidget {
               if (isSelected) Icon(Icons.check_circle, color: colors.primary, size: 22),
             ],
           ),
+          ),
         ),
+      ),
       ),
     );
   }

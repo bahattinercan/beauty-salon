@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../app/theme/app_colors.dart';
+import '../l10n/app_strings.dart';
 import '../network/media_url.dart';
 import 'salon_placeholder.dart';
 
@@ -81,6 +82,13 @@ class SalonCardImage extends StatelessWidget {
   });
 
   static const double imageHeight = 140;
+
+  /// #41 — favori kontrolünün dokunma hedefi: görsel daire ~30px kalırken
+  /// hedef 44x44'e çıkar (`Semantics` düğümü bu kutuyu sarar).
+  static const double favoriteTouchSize = 44;
+
+  /// Testlerin hedefi ölçebilmesi için kalp kutusunun anahtarı.
+  static const Key favoriteKey = Key('salon-favorite-toggle');
   static const BorderRadius topRadius =
       BorderRadius.vertical(top: Radius.circular(2));
 
@@ -123,36 +131,54 @@ class SalonCardImage extends StatelessWidget {
 
     final overlay = Stack(
       children: [
-        Positioned.fill(child: image),
+        // Dekoratif: kart düğümü adı/puanı zaten okuyor (#41).
+        Positioned.fill(child: ExcludeSemantics(child: image)),
         // right: 56 → konum chip'i kalp butonunun altına girmesin (dar kart).
         Positioned(
           top: 10,
           left: 10,
           right: 56,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: CardBadge(
-              text: distance.isNotEmpty ? distance : locationFallback,
-              background: Colors.white.withValues(alpha: 0.92),
-              textColor: const Color(0xFF1A1023),
+          child: ExcludeSemantics(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: CardBadge(
+                text: distance.isNotEmpty ? distance : locationFallback,
+                background: Colors.white.withValues(alpha: 0.92),
+                textColor: const Color(0xFF1A1023),
+              ),
             ),
           ),
         ),
+        // #41 — kalp: düğme rolü, `toggled` durumu, etiket ve 44x44 hedef.
         Positioned(
           top: 10,
           right: 10,
-          child: GestureDetector(
+          child: Semantics(
+            button: true,
+            toggled: isFavorite,
+            label: S.of(context).profileFavorites,
             onTap: onFavoriteTap,
-            child: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.92),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                isFavorite ? Icons.favorite : Icons.favorite_border,
-                size: 18,
-                color: isFavorite ? colors.primary : colors.textSecondary,
+            child: GestureDetector(
+              key: favoriteKey,
+              onTap: onFavoriteTap,
+              behavior: HitTestBehavior.opaque,
+              child: SizedBox(
+                width: favoriteTouchSize,
+                height: favoriteTouchSize,
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.92),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      isFavorite ? Icons.favorite : Icons.favorite_border,
+                      size: 18,
+                      color: isFavorite ? colors.primary : colors.textSecondary,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -162,10 +188,12 @@ class SalonCardImage extends StatelessWidget {
             bottom: 10,
             left: 10,
             // lime yalnızca DOLGU: üstünde onAccentLime (14.1:1, AAA).
-            child: CardBadge(
-              text: newBadgeLabel,
-              background: colors.accentLime,
-              textColor: colors.onAccentLime,
+            child: ExcludeSemantics(
+              child: CardBadge(
+                text: newBadgeLabel,
+                background: colors.accentLime,
+                textColor: colors.onAccentLime,
+              ),
             ),
           ),
         if (scoreLabel != null)
@@ -174,26 +202,28 @@ class SalonCardImage extends StatelessWidget {
             right: 10,
             // Puan çipi: eski `accent` mavi + beyaz (dark'ta AA altıydı) yerine
             // nötr koyu zemin + açık metin → kartta 4 renk yerine 3 renk.
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-              decoration: BoxDecoration(
-                color: colors.navPill,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.star_rounded, size: 14, color: colors.onNavPill),
-                  const SizedBox(width: 3),
-                  Text(
-                    scoreLabel!,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: colors.onNavPill,
+            child: ExcludeSemantics(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: colors.navPill,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.star_rounded, size: 14, color: colors.onNavPill),
+                    const SizedBox(width: 3),
+                    Text(
+                      scoreLabel!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: colors.onNavPill,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           )
@@ -201,12 +231,14 @@ class SalonCardImage extends StatelessWidget {
           Positioned(
             bottom: 10,
             right: 10,
-            child: CardBadge(
-              text: priceRange,
-              background: colors.primary,
-              textColor: colors.onPrimary,
-              // ₺ glifleri 12px'te birbirine değiyordu.
-              letterSpacing: 1.5,
+            child: ExcludeSemantics(
+              child: CardBadge(
+                text: priceRange,
+                background: colors.primary,
+                textColor: colors.onPrimary,
+                // ₺ glifleri 12px'te birbirine değiyordu.
+                letterSpacing: 1.5,
+              ),
             ),
           ),
       ],

@@ -42,14 +42,31 @@ class SalonCard extends StatelessWidget {
     this.onFavoriteTap,
   });
 
+  /// #41 — ekran okuyucu etiketi: ad + (varsa) puan + mesafe. Rozetler ve
+  /// gövde metni dekoratiftir (`ExcludeSemantics`), böylece kart tek bir düğme
+  /// olarak okunur; favori kalbi kendi ayrı düğümüdür.
+  String get semanticsLabel => [
+        name,
+        if (rating > 0) rating.toStringAsFixed(1),
+        if (distance.isNotEmpty) distance,
+      ].join(', ');
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    void openDetail() =>
+        context.pushNamed(RouteNames.salonDetail, pathParameters: {'id': id});
 
-    return GestureDetector(
-      onTap: () =>
-          context.pushNamed(RouteNames.salonDetail, pathParameters: {'id': id}),
-      child: Container(
+    return Semantics(
+      container: true,
+      button: true,
+      label: semanticsLabel,
+      onTap: openDetail,
+      child: GestureDetector(
+        onTap: openDetail,
+        // Kartın boş alanı da hedef: küçük metinlerin arası dokunmayı yutar.
+        behavior: HitTestBehavior.opaque,
+        child: Container(
         width: 260,
         decoration: BoxDecoration(
           color: colors.surface,
@@ -75,7 +92,9 @@ class SalonCard extends StatelessWidget {
               seed: id,
               salonName: name,
             ),
-            Padding(
+            // Gövde metni dekoratif: bilgi kartın etiketinde.
+            ExcludeSemantics(
+              child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -111,8 +130,10 @@ class SalonCard extends StatelessWidget {
                 ],
               ),
             ),
+            ),
           ],
         ),
+      ),
       ),
     );
   }
