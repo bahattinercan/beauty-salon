@@ -45,7 +45,13 @@ const nearbyValidator = [
   query('limit').optional().isInt({ min: 1, max: 100 }),
 ];
 
-// workingHours: 7 günden az olabilir (kapalı gün yazılmaz), ama yazılan her gün geçerli olmalı
+// workingHours: 7 günden az olabilir (kapalı gün yazılmaz), ama AÇIK yazılan her gün
+// geçerli olmalı: HH:MM ve açılış < kapanış (#9). Eşit aralık (09:00-09:00) sıfır
+// süreli bir gün demektir; kapanış AÇIKÇA açılıştan sonra olmalıdır.
+//
+// Kapalı gün (`isClosed: true`) aralık İSTEMEZ: müşteri uygulaması ve panel kapalı
+// günü saat taşımadan yazabilir, eski kayıtlarda kapanış< açılış kalmış olabilir;
+// bu yüzden kapalı günün saatleri doğrulanmaz (yalnız gün adı denetlenir).
 const validateWorkingHours = (value) => {
   if (value === null) return true;
   if (typeof value !== 'object' || Array.isArray(value)) {
@@ -58,6 +64,7 @@ const validateWorkingHours = (value) => {
     if (!hours || typeof hours !== 'object') {
       throw new Error(`workingHours.${day} açılış/kapanış saatleri içermelidir`);
     }
+    if (hours.isClosed === true) return; // kapalı gün: aralık yok/doğrulanmaz
     const { open, close } = hours;
     if (!TIME_PATTERN.test(open || '') || !TIME_PATTERN.test(close || '')) {
       throw new Error(`workingHours.${day} saatleri HH:MM biçiminde olmalıdır`);

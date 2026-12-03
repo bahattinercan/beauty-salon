@@ -486,6 +486,41 @@ describe('Salon API', () => {
       expect(invalidTime.status).to.equal(400);
     });
 
+    // #9 — eşit aralık sıfır süreli gün demektir; kayıt reddedilir.
+    it('should reject workingHours where open equals close (#9)', async () => {
+      const equalRange = await supertest(app)
+        .patch(`/api/v1/salons/${salon1.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ workingHours: { monday: { open: '10:00', close: '10:00' } } });
+
+      expect(equalRange.status).to.equal(400);
+      expect(equalRange.body.success).to.equal(false);
+      expect(JSON.stringify(equalRange.body.errors || equalRange.body)).to.include('workingHours');
+    });
+
+    // #9 — kapalı gün aralık istemez: eski/ters saatler kaydı bloklamaz.
+    it('should accept a closed day without a valid range (#9)', async () => {
+      const closedDay = await supertest(app)
+        .patch(`/api/v1/salons/${salon1.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ workingHours: { monday: { open: '18:00', close: '09:00', isClosed: true } } });
+
+      expect(closedDay.status).to.equal(200);
+      expect(closedDay.body.data.workingHours.monday.isClosed).to.equal(true);
+
+      const noRange = await supertest(app)
+        .patch(`/api/v1/salons/${salon1.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ workingHours: { monday: { isClosed: true } } });
+
+      expect(noRange.status).to.equal(200);
+      expect(noRange.body.data.workingHours.monday.isClosed).to.equal(true);
+
+      // Restore
+      const salon = await Salon.findByPk(salon1.id);
+      await salon.update({ workingHours: salon1.workingHours });
+    });
+
     it('should keep partial owner updates working (controller whitelists the fields)', async () => {
       const res = await supertest(app)
         .patch(`/api/v1/salons/${salon1.id}`)
