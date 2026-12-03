@@ -1,6 +1,10 @@
 const router = require('express').Router();
 const notificationController = require('../controllers/notification.controller');
 const { authenticate } = require('../middlewares/auth');
+const { applyUuidParams } = require('../validators/uuid.validator');
+
+// Geçersiz UUID -> 404 (Postgres uuid kolonunda 500'e düşmesin)
+applyUuidParams(router, { id: 'Bildirim bulunamadı' });
 
 // Tüm route'lar authenticate gerektirir (kullanıcıya özel)
 router.use(authenticate);

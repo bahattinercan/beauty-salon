@@ -29,6 +29,18 @@ const errorHandler = (err, req, res, _next) => {
     });
   }
 
+  // Sürücü verisi hatası: uuid / tarih / sayı kolonuna biçimsiz değer (#16, #17).
+  // Bu kodlar istemci girdisinden doğar (22P02 uuid biçimi, 22007 tarih biçimi,
+  // 22008 tarih taşması, 22003 sayı aralığı): genel 500 yerine 400 döner, böylece
+  // gerçek 5xx sinyali monitörde bulanıklaşmaz. Şema hataları (42703/42804) buraya girmez.
+  const DATA_EXCEPTION_CODES = ['22P02', '22007', '22008', '22003'];
+  if (err.name === 'SequelizeDatabaseError' && DATA_EXCEPTION_CODES.includes(err.original?.code)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Geçersiz değer biçimi',
+    });
+  }
+
   // Multer dosya hataları (boyut, adet, yanlış alan adı)
   if (err.name === 'MulterError') {
     const messages = {

@@ -1,6 +1,10 @@
 const router = require('express').Router();
 const categoryController = require('../controllers/category.controller');
 const { authenticate, authorize } = require('../middlewares/auth');
+const { applyUuidParams } = require('../validators/uuid.validator');
+
+// Geçersiz UUID -> 404 (Postgres uuid kolonunda 500'e düşmesin)
+applyUuidParams(router, { id: 'Kategori bulunamadı' });
 
 // GET /categories — Tüm kategorileri getir (public)
 router.get('/', categoryController.getCategories);

@@ -3,6 +3,10 @@ const reviewController = require('../controllers/review.controller');
 const { authenticate, authorize } = require('../middlewares/auth');
 const { createReviewValidator, replyValidator } = require('../validators/review.validator');
 const validate = require('../middlewares/validate');
+const { applyUuidParams } = require('../validators/uuid.validator');
+
+// Geçersiz UUID -> 404 (Postgres uuid kolonunda 500'e düşmesin)
+applyUuidParams(router, { id: 'Yorum bulunamadı', salonId: 'Salon bulunamadı' });
 
 router.post('/', authenticate, createReviewValidator, validate, reviewController.create);
 router.get('/my', authenticate, reviewController.getMyReviews);

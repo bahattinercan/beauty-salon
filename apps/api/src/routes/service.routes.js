@@ -2,6 +2,10 @@ const router = require('express').Router();
 const serviceController = require('../controllers/service.controller');
 const { authenticate, authorize } = require('../middlewares/auth');
 const { authenticateWhenIncludeInactive } = require('./guards');
+const { applyUuidParams } = require('../validators/uuid.validator');
+
+// Geçersiz UUID -> 404 (Postgres uuid kolonunda 500'e düşmesin)
+applyUuidParams(router, { id: 'Hizmet bulunamadı', salonId: 'Salon bulunamadı' });
 
 // Salon service endpoints
 router.get('/salons/:salonId/services', authenticateWhenIncludeInactive, serviceController.getBySalon);

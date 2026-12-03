@@ -6,12 +6,11 @@ const productController = require('../controllers/product.controller');
 const { authenticate, authorize } = require('../middlewares/auth');
 const { createSalonValidator, querySalonValidator, nearbyValidator, updateSalonValidator } = require('../validators/salon.validator');
 const { authenticateWhenIncludeInactive } = require('./guards');
-const { uuidParam } = require('../validators/uuid.validator');
+const { applyUuidParams } = require('../validators/uuid.validator');
 const validate = require('../middlewares/validate');
 
 // Geçersiz UUID -> 404 (Postgres uuid kolonunda 500'e düşmesin)
-router.param('id', uuidParam('Salon bulunamadı'));
-router.param('salonId', uuidParam('Salon bulunamadı'));
+applyUuidParams(router, { id: 'Salon bulunamadı', salonId: 'Salon bulunamadı' });
 
 // Public salon endpoints
 router.get('/', querySalonValidator, validate, salonController.getAll);

@@ -8,6 +8,10 @@ const {
   adminReviewReplyValidator,
 } = require('../validators/admin.validator');
 const validate = require('../middlewares/validate');
+const { applyUuidParams } = require('../validators/uuid.validator');
+
+// Geçersiz UUID -> 404 (Postgres uuid kolonunda 500'e düşmesin)
+applyUuidParams(router, { id: 'Yorum bulunamadı' });
 
 // Tüm admin route'ları korumalı
 router.use(authenticate, authorize('ADMIN'));

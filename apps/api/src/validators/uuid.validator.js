@@ -13,4 +13,20 @@ const uuidParam = (message) => (req, res, next, value) => {
   return res.status(404).json({ success: false, message });
 };
 
-module.exports = { uuidParam, UUID_PATTERN };
+/**
+ * Bir router'ın uuid yol parametrelerini tek çağrıyla korur (#16):
+ *
+ *   applyUuidParams(router, { id: 'Hizmet bulunamadı', salonId: 'Salon bulunamadı' });
+ *
+ * Korumasız bırakılan bir `:id` / `:salonId` Postgres uuid kolonunda 500 üretiyordu;
+ * kural tek yerde tanımlı kalsın diye router'lar bunu kullanır (denetleyicilerde
+ * tekrar yok).
+ */
+const applyUuidParams = (router, messages) => {
+  Object.entries(messages).forEach(([name, message]) => {
+    router.param(name, uuidParam(message));
+  });
+  return router;
+};
+
+module.exports = { uuidParam, applyUuidParams, UUID_PATTERN };
