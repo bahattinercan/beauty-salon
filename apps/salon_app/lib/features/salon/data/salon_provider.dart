@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_provider.dart';
+import '../../../core/storage/salon_selection_store.dart';
 import '../../auth/data/auth_provider.dart';
 
 class WorkingDay {
@@ -94,23 +95,101 @@ class SalonInfo {
 
 final salonProvider = AsyncNotifierProvider<SalonNotifier, SalonInfo?>(SalonNotifier.new);
 
-class SalonNotifier extends AsyncNotifier<SalonInfo?> {
-  @override
-  Future<SalonInfo?> build() => _fetch();
+/// Sahibin TÜM salonları — salon seçicinin listesi ve seçim doğrulamasının kaynağı.
+///
+/// `/salons/owner/my-salons` yanıtı TEK yerde çözümlenir; `salonProvider` seçili
+/// salonu bu listenin içinden seçer. Oturum kapandığında (`authProvider` değişimi)
+/// liste boşalır.
+final ownedSalonsProvider = AsyncNotifierProvider<OwnedSalonsNotifier, List<SalonInfo>>(
+  OwnedSalonsNotifier.new,
+  // Otomatik yeniden deneme YOK: liste çekilemezse ekranlar kendi "tekrar dene"
+  // düğmesini gösterir. Aksi hâlde `.future` yeni bir deneme beklerken asılı
+  // kalıyor ve hata üst katmana hiç ulaşmıyordu.
+  retry: (_, _) => null,
+);
 
-  Future<SalonInfo?> _fetch() async {
-    // Oturum durumu henüz çözülmemiş olabilir (ilk açılış / deep link). Senkron okuma
-    // bu durumda null döndürüp salonu — dolayısıyla tüm ekranların verisini — boş bırakıyordu.
-    final auth = await ref.read(authProvider.future);
-    if (!auth.isLoggedIn) return null;
+class OwnedSalonsNotifier extends AsyncNotifier<List<SalonInfo>> {
+  @override
+  Future<List<SalonInfo>> build() => _fetch();
+
+  Future<List<SalonInfo>> _fetch() async {
+    final auth = await ref.watch(authProvider.future);
+    if (!auth.isLoggedIn) return const [];
 
     final response = await ref.read(apiClientProvider).dio.get('/salons/owner/my-salons');
-    final list = response.data['data'] as List?;
-    if (list == null || list.isEmpty) return null;
-    return SalonInfo.fromJson(list.first as Map<String, dynamic>);
+    // Sınır doğrulaması: gövde beklenen biçimde değilse liste boş sayılır.
+    final body = response.data;
+    final list = body is Map ? body['data'] as List? : null;
+    if (list == null) return const [];
+    return list
+        .map((e) => SalonInfo.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
   }
 
   Future<void> refresh() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(_fetch);
+  }
+}
+
+/// Seçili salon: `AsyncNotifier<SalonInfo?>`. Tip DEĞİŞMEDİ — salon kapsamlı
+/// provider'lar (`staff`, `services`, `appointments`, `reviews`, `dashboard`,
+/// `products`) ve ekranlar bu durumu okur; seçim değişince yeniden kurulurlar.
+class SalonNotifier extends AsyncNotifier<SalonInfo?> {
+  /// Seçili salon kimliği; salon yokken `null`.
+  String? get selectedSalonId => state.asData?.value?.id;
+
+  @override
+  Future<SalonInfo?> build() => _fetch();
+
+  /// #3 — seçim sırası: cihazda saklanan kimlik → (yoksa) listenin ilki.
+  ///
+  /// Saklanan kimlik listede yoksa (salon silinmiş veya hesap değişmiş) bayat
+  /// değer SİLİNİR ve ilk salona düşülür; böylece bir sonraki açılış da tutarlı olur.
+  Future<SalonInfo?> _fetch() async {
+    // `read` (watch değil): mevcut sözleşme korunur — seçili salon yalnız kendi
+    // yenilemesinde (`build`/`refresh`) hesaplanır, liste değişimi seçimi kendi
+    // başına DEĞİŞTİRMEZ (geçiş tek yol: `selectSalon`).
+    final salons = await ref.read(ownedSalonsProvider.future);
+    if (salons.isEmpty) {
+      // Hesapta salon yok (#23): saklanan seçim anlamsız kalmasın.
+      await _store.clear();
+      return null;
+    }
+
+    final storedId = await _store.read();
+    if (storedId == null) return salons.first;
+
+    for (final salon in salons) {
+      if (salon.id == storedId) return salon;
+    }
+    await _store.clear();
+    return salons.first;
+  }
+
+  SalonSelectionStore get _store => ref.read(salonSelectionStoreProvider);
+
+  /// #3 — salonlar arasında geçiş: seçim cihaza yazılır, durum güncellenir ve
+  /// `salonProvider`'ı izleyen tüm salon kapsamlı provider'lar yeni salonun
+  /// verisini çeker. Bilinmeyen kimlik sessizce yok sayılır (liste dışı seçim olmaz).
+  Future<void> selectSalon(String salonId) async {
+    final salons = ref.read(ownedSalonsProvider).asData?.value ?? const <SalonInfo>[];
+    SalonInfo? target;
+    for (final salon in salons) {
+      if (salon.id == salonId) target = salon;
+    }
+    if (target == null || target.id == state.asData?.value?.id) return;
+
+    await _store.write(target.id);
+    // AsyncLoading ara adımı YOK: geçişte ekranlar boş duruma düşmesin, yalnız
+    // yeni salonun verisi gelsin.
+    state = AsyncData(target);
+  }
+
+  /// Seçili salonu yeniden okur. Sahibin listesi de tazelenir (yeni salon
+  /// eklendiyse seçici ve saklanan seçim aynı turda güncellenir).
+  Future<void> refresh() async {
+    ref.invalidate(ownedSalonsProvider);
     state = const AsyncLoading();
     state = await AsyncValue.guard(_fetch);
   }
@@ -119,6 +198,8 @@ class SalonNotifier extends AsyncNotifier<SalonInfo?> {
     final id = state.asData?.value?.id;
     if (id == null) return;
     await ref.read(apiClientProvider).dio.patch('/salons/$id', data: data);
+    // Liste de tazelenir: seçicide salonun adı eski kalmasın.
+    ref.invalidate(ownedSalonsProvider);
     state = await AsyncValue.guard(_fetch);
   }
 
@@ -132,6 +213,7 @@ class SalonNotifier extends AsyncNotifier<SalonInfo?> {
     final id = state.asData?.value?.id;
     if (id == null) return;
     await ref.read(apiClientProvider).dio.post('/salons/$id/confirm-email-change', data: {'token': token});
+    ref.invalidate(ownedSalonsProvider);
     state = await AsyncValue.guard(_fetch);
   }
 
@@ -145,6 +227,7 @@ class SalonNotifier extends AsyncNotifier<SalonInfo?> {
     final id = state.asData?.value?.id;
     if (id == null) return;
     await ref.read(apiClientProvider).dio.post('/salons/$id/confirm-phone-change', data: {'token': token});
+    ref.invalidate(ownedSalonsProvider);
     state = await AsyncValue.guard(_fetch);
   }
 
@@ -152,6 +235,9 @@ class SalonNotifier extends AsyncNotifier<SalonInfo?> {
   Future<void> deleteSalon(String salonId) async {
     final api = ref.read(apiClientProvider);
     await api.dio.delete('/salons/$salonId');
+    // #3 — silinen salon saklanan seçimse kayıt temizlenir; aksi hâlde bir
+    // sonraki açılışta bayat kimlik okunurdu.
+    if (await _store.read() == salonId) await _store.clear();
     state = const AsyncData(null);
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/l10n/app_strings.dart';
+import 'salon_switcher_bar.dart';
 
 class SalonMainScaffold extends StatelessWidget {
   final Widget child;
@@ -37,7 +38,14 @@ class SalonMainScaffold extends StatelessWidget {
     final currentIndex = _getCurrentIndex(context);
 
     return Scaffold(
-      body: child,
+      // #3 — çok salonlu hesapta üstte ince salon şeridi; tek salonlu hesapta
+      // `SalonSwitcherBar` hiçbir şey çizmez, gövde bugünkü gibi kalır.
+      body: Column(
+        children: [
+          const SalonSwitcherBar(),
+          Expanded(child: child),
+        ],
+      ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           boxShadow: [

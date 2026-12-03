@@ -352,4 +352,8 @@ class S {
   String get monthlyRevenue          => isEn ? 'Monthly Revenue'            : 'Aylık Gelir';
   String get registerButton       => isEn ? 'Register'                             : 'Kayıt Ol';
   String get registerSubtitle     => isEn ? 'Create an account to manage your salon' : 'Salonunu yönetmek için hesap oluştur';
+
+  // ── Salon switcher (#3) ────────────────────────────────────────────────────
+  String get salonSwitcherTitle   => isEn ? 'Your salons'   : 'Salonlarınız';
+  String get salonSwitcherHint    => isEn ? 'Switch salon'  : 'Salon değiştir';
 }
