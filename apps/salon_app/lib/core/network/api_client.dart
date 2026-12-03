@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../app/environment.dart';
+import 'session_credentials.dart';
 
 class ApiClient {
   late final Dio dio;
@@ -8,8 +9,15 @@ class ApiClient {
 
   /// `dio` testlerde sahte (fake) bir transport enjekte edebilmek için verilir;
   /// verilmediğinde gerçek API istemcisi kurulur.
-  ApiClient({FlutterSecureStorage? storage, Dio? dio})
-      : _storage = storage ?? const FlutterSecureStorage() {
+  ///
+  /// [attachAuthInterceptor] enjekte edilen Dio'ya da ortak token
+  /// interceptor'ını takar; testler gerçek yenileme akışını sahte transport ile
+  /// koşturabilir. Verilmediğinde gerçek istemcide takılıdır.
+  ApiClient({
+    FlutterSecureStorage? storage,
+    Dio? dio,
+    bool? attachAuthInterceptor,
+  }) : _storage = storage ?? const FlutterSecureStorage() {
     this.dio = dio ??
         Dio(
           BaseOptions(
@@ -19,21 +27,27 @@ class ApiClient {
             headers: {'Content-Type': 'application/json'},
           ),
         );
-    if (dio == null) {
-      this.dio.interceptors.add(_AuthInterceptor(_storage, this.dio));
+    if (attachAuthInterceptor ?? dio == null) {
+      this.dio.interceptors.add(AuthInterceptor(_storage, this.dio));
     }
   }
 }
 
-class _AuthInterceptor extends Interceptor {
+class AuthInterceptor extends Interceptor {
+  /// Tekrar denemeyi işaretleyen anahtar: bir istek yenilemeden sonra en fazla
+  /// bir kez tekrar edilir (#7).
+  static const retriedKey = 'auth_retry_attempted';
+
+  static const refreshPath = '/auth/refresh';
+
   final FlutterSecureStorage _storage;
   final Dio _dio;
 
-  _AuthInterceptor(this._storage, this._dio);
+  AuthInterceptor(this._storage, this._dio);
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
-    final token = await _storage.read(key: 'access_token');
+    final token = await _storage.read(key: SessionCredentials.accessToken);
     if (token != null) {
       options.headers['Authorization'] = 'Bearer $token';
     }
@@ -42,34 +56,59 @@ class _AuthInterceptor extends Interceptor {
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
-    if (err.response?.statusCode == 401) {
-      try {
-        final refreshToken = await _storage.read(key: 'refresh_token');
-        if (refreshToken == null) {
-          handler.next(err);
-          return;
-        }
-
-        final response = await _dio.post(
-          '/auth/refresh',
-          data: {'refreshToken': refreshToken},
-        );
-
-        final newAccessToken = response.data['data']['accessToken'];
-        final newRefreshToken = response.data['data']['refreshToken'];
-
-        await _storage.write(key: 'access_token', value: newAccessToken);
-        await _storage.write(key: 'refresh_token', value: newRefreshToken);
-
-        err.requestOptions.headers['Authorization'] = 'Bearer $newAccessToken';
-        final retryResponse = await _dio.fetch(err.requestOptions);
-        handler.resolve(retryResponse);
-      } catch (_) {
-        await _storage.deleteAll();
-        handler.next(err);
-      }
-    } else {
+    if (err.response?.statusCode != 401) {
       handler.next(err);
+      return;
     }
+
+    final options = err.requestOptions;
+
+    // Döngü kapısı: yenilenmiş bir istek yeniden 401 dönerse ya da yenileme
+    // ucunun kendisi 401 dönerse tekrar yenileme denenmez, hata üst katmana
+    // iletilir.
+    if (options.extra[retriedKey] == true || options.path == refreshPath) {
+      handler.next(err);
+      return;
+    }
+
+    final refreshToken =
+        await _storage.read(key: SessionCredentials.refreshToken);
+    if (refreshToken == null) {
+      handler.next(err);
+      return;
+    }
+
+    try {
+      final response = await _dio.post(
+        refreshPath,
+        data: {'refreshToken': refreshToken},
+      );
+
+      final newAccessToken = response.data['data']['accessToken'];
+      final newRefreshToken = response.data['data']['refreshToken'];
+
+      await _storage.write(
+        key: SessionCredentials.accessToken,
+        value: newAccessToken,
+      );
+      await _storage.write(
+        key: SessionCredentials.refreshToken,
+        value: newRefreshToken,
+      );
+
+      options.extra[retriedKey] = true;
+      options.headers['Authorization'] = 'Bearer $newAccessToken';
+    } catch (_) {
+      // Yenileme başarısız: oturum kimlik bilgileri temizlenir, tercihler
+      // korunur; hata üst katmana iletilir.
+      await SessionCredentials.clear(_storage);
+      handler.next(err);
+      return;
+    }
+
+    // Tekrar deneme bilinçli olarak try/catch dışında: yeniden 401 dönerse
+    // yukarıdaki işaret kapısı devreye girer ve hata çağırana iletilir.
+    final retryResponse = await _dio.fetch(options);
+    handler.resolve(retryResponse);
   }
 }
