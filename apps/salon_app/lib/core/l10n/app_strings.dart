@@ -356,4 +356,28 @@ class S {
   // ── Salon switcher (#3) ────────────────────────────────────────────────────
   String get salonSwitcherTitle   => isEn ? 'Your salons'   : 'Salonlarınız';
   String get salonSwitcherHint    => isEn ? 'Switch salon'  : 'Salon değiştir';
+
+  // ── #2 · Salon adına randevu oluşturma ─────────────────────────────────────
+  String get newAppointment              => isEn ? 'New Appointment'              : 'Yeni Randevu';
+  String get createAppointmentTitle      => isEn ? 'Create Appointment'           : 'Randevu Oluştur';
+  String get createAppointmentCustomer   => isEn ? 'Customer'                     : 'Müşteri';
+  String get createAppointmentService    => isEn ? 'Service'                      : 'Hizmet';
+  String get createAppointmentStaff      => isEn ? 'Staff'                        : 'Çalışan';
+  String get createAppointmentDate       => isEn ? 'Date'                         : 'Tarih';
+  String get createAppointmentTime       => isEn ? 'Time'                         : 'Saat';
+  String get createAppointmentNote       => isEn ? 'Note (optional)'              : 'Not (opsiyonel)';
+  String get createAppointmentAction     => isEn ? 'Create'                       : 'Oluştur';
+  String get appointmentCreated          => isEn ? 'Appointment created'          : 'Randevu oluşturuldu';
+  String get createAppointmentMissingSelection => isEn
+      ? 'Pick a customer, a service, a staff member and a time'
+      : 'Müşteri, hizmet, çalışan ve saat seçin';
+  String get createAppointmentNoCustomers => isEn
+      ? 'No customers yet — they appear after their first appointment'
+      : 'Henüz müşteri yok — ilk randevudan sonra listelenir';
+  String get createAppointmentNoStaff    => isEn
+      ? 'No active staff member serves this service'
+      : 'Bu hizmeti veren aktif çalışan yok';
+  String get createAppointmentNoSlots    => isEn
+      ? 'No available time left for this day'
+      : 'Bu gün için uygun saat kalmadı';
 }

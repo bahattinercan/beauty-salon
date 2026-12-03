@@ -6,6 +6,7 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/l10n/error_text.dart';
 import '../../../../core/widgets/state_view.dart';
 import '../../data/appointments_provider.dart';
+import '../widgets/create_appointment_sheet.dart';
 
 class SalonAppointmentsScreen extends ConsumerStatefulWidget {
   const SalonAppointmentsScreen({super.key});
@@ -155,7 +156,32 @@ class _SalonAppointmentsScreenState extends ConsumerState<SalonAppointmentsScree
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        key: CreateAppointmentKeys.openButton,
+        onPressed: _openCreateSheet,
+        icon: const Icon(Icons.add),
+        label: Text(s.newAppointment),
+      ),
     );
+  }
+
+  /// #2 — salon adına randevu: form başarılı kapanırsa liste tazelenir ve onay
+  /// gösterilir.
+  Future<void> _openCreateSheet() async {
+    final s = S.of(context);
+    final created = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => CreateAppointmentSheet(initialDate: _selectedDay),
+    );
+    if (!mounted || created != true) return;
+
+    await ref
+        .read(salonAppointmentsProvider.notifier)
+        .refresh(date: _selectedDateStr, status: _statusFilter);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(s.appointmentCreated)));
   }
 
   List<SalonAppointment> _filterList(List<SalonAppointment> list) {

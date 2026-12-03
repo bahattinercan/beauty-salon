@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/network/api_error.dart';
 import '../../../core/network/api_provider.dart';
 import '../../../core/utils/appointment_services.dart';
 import '../../salon/data/salon_provider.dart';
@@ -85,6 +86,38 @@ class SalonAppointmentsNotifier
 
   Future<void> cancel(String id) async {
     await ref.read(apiClientProvider).dio.patch('/appointments/$id/cancel');
+    state = await AsyncValue.guard(_fetch);
+  }
+
+  /// #2 — salon adına randevu açar ve ardından listeyi yeniler.
+  ///
+  /// `customerId` zorunlu: salon sahibi müşteri seçmeden kayıt açmaz, aksi
+  /// hâlde kayıt salon sahibinin kendisine yazılırdı. API'nin doğrulama ve
+  /// çakışma hataları (400/409) çağırana iletilir; liste yalnız başarılı
+  /// kayıttan sonra tazelenir.
+  Future<void> create({
+    required String customerId,
+    required String serviceId,
+    required String staffId,
+    required String date,
+    required String startTime,
+    String? note,
+  }) async {
+    final salon = await ref.read(salonProvider.future);
+    if (salon == null) {
+      throw const ApiError(ApiErrorKind.badRequest);
+    }
+
+    await ref.read(apiClientProvider).dio.post('/appointments', data: {
+      'salonId': salon.id,
+      'customerId': customerId,
+      'serviceId': serviceId,
+      'staffId': staffId,
+      'date': date,
+      'startTime': startTime,
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    });
+
     state = await AsyncValue.guard(_fetch);
   }
 }
