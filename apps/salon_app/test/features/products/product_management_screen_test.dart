@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salon_app/core/network/api_client.dart';
 import 'package:salon_app/core/network/api_provider.dart';
+import 'package:salon_app/core/storage/salon_selection_store.dart';
 import 'package:salon_app/core/widgets/state_view.dart';
 import 'package:salon_app/features/auth/data/auth_provider.dart';
 import 'package:salon_app/features/products/presentation/screens/product_management_screen.dart';
@@ -107,10 +108,26 @@ Map<String, Object?> _product({
       'isActive': true,
     };
 
+/// In-memory stand-in for the selected-salon store (no platform channel in tests).
+class _MemorySalonSelectionStore implements SalonSelectionStore {
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String salonId) async => value = salonId;
+
+  @override
+  Future<void> clear() async => value = null;
+}
+
 Widget _harness(_FakeProductApi api, {String lang = 'tr'}) => ProviderScope(
       overrides: [
         apiClientProvider.overrideWithValue(api.client()),
         authProvider.overrideWith(() => FakeAuthNotifier()),
+        // The selected-salon store uses a platform channel; stand in memory here.
+        salonSelectionStoreProvider.overrideWithValue(_MemorySalonSelectionStore()),
       ],
       child: MaterialApp(
         locale: Locale(lang),
