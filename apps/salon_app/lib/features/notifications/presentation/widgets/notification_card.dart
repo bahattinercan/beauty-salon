@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/l10n/app_strings.dart';
 import '../../domain/entities/notification_item.dart';
+import 'notification_text.dart';
 
 /// Bildirim listesinde tek kart: başlık, gövde, tür etiketi, yerel tarih.
 /// Okunmamış kart sol vurgu çizgisi + `secondary` zeminle ayrılır.
@@ -30,7 +32,10 @@ class NotificationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final s = S.of(context);
     final unread = notification.isUnread;
+    // #4 — olay biliniyorsa başlık/gövde aktif dilde kurulur.
+    final text = NotificationText.of(s, notification);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -69,7 +74,7 @@ class NotificationCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        notification.title,
+                        text.title,
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: unread ? FontWeight.w700 : FontWeight.w500,
@@ -78,7 +83,7 @@ class NotificationCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        notification.body,
+                        text.body,
                         style: TextStyle(fontSize: 13, height: 1.3, color: c.textSecondary),
                       ),
                       const SizedBox(height: 6),

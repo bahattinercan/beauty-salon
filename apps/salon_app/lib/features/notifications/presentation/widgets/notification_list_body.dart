@@ -8,12 +8,16 @@ import 'notification_card.dart';
 /// Bildirim listesi gövdesi: boş durum, kartlar ve load-more.
 class NotificationListBody extends StatelessWidget {
   final NotificationPage page;
+
+  /// #4 — sayfadaki tüm kayıtlar cihaz tercihleriyle gizlendi mi?
+  final bool hiddenByPreferences;
   final void Function(String id) onTap;
   final VoidCallback onLoadMore;
 
   const NotificationListBody({
     super.key,
     required this.page,
+    this.hiddenByPreferences = false,
     required this.onTap,
     required this.onLoadMore,
   });
@@ -27,9 +31,10 @@ class NotificationListBody extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.only(top: 64),
         child: EmptyState(
-          icon: Icons.notifications_none,
-          message: s.notificationsEmpty,
-          subMessage: s.notificationsEmptySub,
+          icon: hiddenByPreferences ? Icons.filter_alt_off : Icons.notifications_none,
+          message: hiddenByPreferences ? s.notificationsHiddenByPreferences : s.notificationsEmpty,
+          subMessage:
+              hiddenByPreferences ? s.notificationsHiddenByPreferencesSub : s.notificationsEmptySub,
         ),
       );
     }

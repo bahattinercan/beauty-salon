@@ -81,13 +81,14 @@ Map<String, dynamic> notificationJson({
   String type = 'APPOINTMENT',
   bool isRead = false,
   String createdAt = '2026-02-10T09:30:00.000Z',
+  Map<String, dynamic>? data,
 }) =>
     {
       'id': id,
       'title': title,
       'body': body,
       'type': type,
-      'data': {'appointmentId': 'appt-1'},
+      'data': data ?? {'appointmentId': 'appt-1'},
       'isRead': isRead,
       'createdAt': createdAt,
     };

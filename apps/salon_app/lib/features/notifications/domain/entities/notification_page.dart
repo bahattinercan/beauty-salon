@@ -1,4 +1,5 @@
 import 'notification_item.dart';
+import 'notification_preferences.dart';
 
 /// Sayfalı bildirim listesi. `page`/`totalPages`/`total` backend `meta`'sından gelir.
 class NotificationPage {
@@ -42,6 +43,16 @@ class NotificationPage {
         total: total ?? this.total,
         loadingMore: loadingMore ?? this.loadingMore,
       );
+
+  /// #4 — cihazdaki tercihlerin kapattığı olayları listeden çıkarır.
+  ///
+  /// Sunucu sayfa bilgisi (`total`, `totalPages`) korunur: filtre yalnız gösterimi
+  /// daraltır, sayfalama sözleşmesini değiştirmez. Bilinmeyen olaylar görünür kalır.
+  NotificationPage filteredBy(NotificationPreferences preferences) {
+    final visible = items.where((item) => preferences.shows(item.event)).toList();
+    if (visible.length == items.length) return this;
+    return copyWith(items: visible);
+  }
 
   /// Yerel durumu "tümü okundu"ya çeker (sunucu yanıtı beklenmeden).
   NotificationPage withAllRead() => copyWith(

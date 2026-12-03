@@ -89,6 +89,41 @@ class S {
   String loadMoreWithCount(int remaining) =>
       isEn ? 'Show more ($remaining)' : 'Daha fazla göster ($remaining)';
 
+  // ── Notification preferences (#4) ──────────────────────────────────────────
+  String get notificationsHiddenByPreferences => isEn
+      ? 'All notifications are hidden by your settings'
+      : 'Bildirimlerin tümü ayarlarınızla gizlenmiş';
+  String get notificationsHiddenByPreferencesSub => isEn
+      ? 'You can turn event types back on in notification settings.'
+      : 'Bildirim ayarlarından olay türlerini tekrar açabilirsiniz.';
+  String get notificationPreferencesHint => isEn
+      ? 'These preferences are stored on this device and change what the notification centre shows.'
+      : 'Bu tercihler bu cihazda saklanır ve bildirim merkezinin ne göstereceğini belirler.';
+  String get notifPrefAppointmentCreated => isEn ? 'New appointment'  : 'Yeni randevu';
+  String get notifPrefAppointmentCreatedSub => isEn
+      ? 'Notify me when a customer books an appointment.'
+      : 'Bir müşteri randevu oluşturduğunda göster.';
+  String get notifPrefAppointmentCancelled => isEn ? 'Cancellation'   : 'İptal';
+  String get notifPrefAppointmentCancelledSub => isEn
+      ? 'Notify me when an appointment is cancelled.'
+      : 'Bir randevu iptal edildiğinde göster.';
+  String get notifPrefReviewCreated => isEn ? 'New review'            : 'Yeni yorum';
+  String get notifPrefReviewCreatedSub => isEn
+      ? 'Notify me when a customer reviews the salon.'
+      : 'Bir müşteri salonu yorumladığında göster.';
+  String get notifAppointmentCreatedTitle => isEn ? 'New appointment' : 'Yeni randevu';
+  String notifAppointmentCreatedBody(String customer, String when) => isEn
+      ? (when.isEmpty ? '$customer booked a new appointment.' : '$customer booked an appointment on $when.')
+      : (when.isEmpty ? '$customer yeni bir randevu oluşturdu.' : '$customer, $when için randevu oluşturdu.');
+  String get notifAppointmentCancelledTitle => isEn ? 'Appointment cancelled' : 'Randevu iptal edildi';
+  String notifAppointmentCancelledBody(String customer, String when) => isEn
+      ? (when.isEmpty ? '$customer cancelled an appointment.' : '$customer cancelled the appointment on $when.')
+      : (when.isEmpty ? '$customer bir randevuyu iptal etti.' : '$customer, $when randevusunu iptal etti.');
+  String get notifReviewCreatedTitle => isEn ? 'New review' : 'Yeni yorum';
+  String notifReviewCreatedBody(String customer, int rating) => isEn
+      ? (rating > 0 ? '$customer rated your salon $rating out of 5.' : '$customer left a new review.')
+      : (rating > 0 ? '$customer salonunuza 5 üzerinden $rating puan verdi.' : '$customer yeni bir yorum bıraktı.');
+
   // ── Salon deletion (#21/#23) ───────────────────────────────────────────────
   String get deleteSalonTitle       => isEn ? 'Delete Salon'               : 'Salonu Sil';
   String get deleteSalonBody        => isEn

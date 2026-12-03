@@ -10,6 +10,7 @@ import '../../../../core/network/api_provider.dart';
 import '../../../../core/network/media_url.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../auth/data/auth_provider.dart';
+import '../../../notifications/presentation/screens/notification_settings_screen.dart';
 import '../widgets/delete_salon_dialog.dart';
 import '../../../salon/data/salon_provider.dart';
 
@@ -164,7 +165,7 @@ class SalonProfileScreen extends ConsumerWidget {
               ]),
               const SizedBox(height: 16),
               _buildSection(context, s.settings, c, [
-                _MenuItem(icon: Icons.notifications_outlined, title: s.notificationSettings, subtitle: '', onTap: () {}),
+                _MenuItem(icon: Icons.notifications_outlined, title: s.notificationSettings, subtitle: '', onTap: () => pushNotificationSettingsScreen(context)),
                 _MenuItem(icon: Icons.lock_outlined, title: s.changePassword, subtitle: '', onTap: () => _showChangePasswordSheet(context, ref)),
                 _MenuItem(
                   icon: Icons.language,

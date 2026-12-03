@@ -25,6 +25,15 @@ class NotificationItem {
 
   bool get isUnread => !isRead;
 
+  /// #4 — sunucunun `data.event` anahtarı; eski kayıtlarda `null`.
+  String? get event {
+    final value = data?['event'];
+    return value is String && value.isNotEmpty ? value : null;
+  }
+
+  /// Yerelleştirilmiş olay metni için `data` içindeki parametreler.
+  String? dataString(String key) => data?[key]?.toString();
+
   NotificationItem copyWith({bool? isRead}) => NotificationItem(
         id: id,
         title: title,
