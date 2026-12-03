@@ -49,9 +49,11 @@ const createCategory = async (req, res, next) => {
     const category = await ServiceCategory.create({
       name,
       iconName,
-      sortOrder: sortOrder || 0,
+      sortOrder: sortOrder ?? 0,
       description: description ?? null,
-      isActive: isActive === undefined ? true : Boolean(isActive),
+      // isActive validator'dan gerçek boolean olarak gelir ("false" -> false);
+      // Boolean("false") true döndüğü için kategori pasifleştirilemiyordu (#18).
+      isActive: isActive === undefined ? true : isActive,
       imageUrl: imageUrl ?? null,
       videoUrl: videoUrl ?? null,
     });
@@ -85,7 +87,8 @@ const updateCategory = async (req, res, next) => {
     if (iconName !== undefined) updateData.iconName = iconName;
     if (sortOrder !== undefined) updateData.sortOrder = sortOrder;
     if (description !== undefined) updateData.description = description;
-    if (isActive !== undefined) updateData.isActive = Boolean(isActive);
+    // Aynı sözleşme: değer validator'da boolean'a çevrildi, burada zorlama yok (#18).
+    if (isActive !== undefined) updateData.isActive = isActive;
     if (imageUrl !== undefined) updateData.imageUrl = imageUrl;
     if (videoUrl !== undefined) updateData.videoUrl = videoUrl;
 

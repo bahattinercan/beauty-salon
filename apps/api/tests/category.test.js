@@ -463,4 +463,100 @@ describe('Category API', () => {
       await category.destroy();
     });
   });
+
+  // #18 — Boolean("false") true döndüğü için admin kategoriyi pasifleştiremiyordu;
+  // sortOrder "abc" INTEGER kolonuna gidip 500 üretiyordu.
+  describe('isActive katı boolean ve sortOrder doğrulaması (#18)', () => {
+    it('PATCH isActive: "false" kategorisi pasifleştirir', async () => {
+      const category = await ServiceCategory.create({
+        name: 'Pasifleştirme Testi',
+        iconName: 'toggle_off',
+        sortOrder: 901,
+        isActive: true,
+      });
+
+      const res = await supertest(app)
+        .patch(`/api/v1/categories/${category.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ isActive: 'false' });
+
+      expect(res.status).to.equal(200);
+      expect(res.body.data.isActive).to.equal(false);
+
+      const stored = await ServiceCategory.findByPk(category.id);
+      expect(stored.isActive).to.equal(false);
+
+      await stored.destroy();
+    });
+
+    it('POST isActive: "false" kategoriyi pasif oluşturur', async () => {
+      const res = await supertest(app)
+        .post('/api/v1/categories')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'Pasif Doğan Kategori', iconName: 'toggle_off', isActive: 'false' });
+
+      expect(res.status).to.equal(201);
+      expect(res.body.data.isActive).to.equal(false);
+
+      await ServiceCategory.findByPk(res.body.data.id).then((s) => s.destroy());
+    });
+
+    it('POST isActive: "true" ve "1" kategoriyi aktif oluşturur', async () => {
+      const asString = await supertest(app)
+        .post('/api/v1/categories')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'Aktif String Kategori', iconName: 'toggle_on', isActive: 'true' });
+
+      expect(asString.status).to.equal(201);
+      expect(asString.body.data.isActive).to.equal(true);
+
+      const asNumber = await supertest(app)
+        .post('/api/v1/categories')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'Aktif Sayı Kategori', iconName: 'toggle_on', isActive: 1 });
+
+      expect(asNumber.status).to.equal(201);
+      expect(asNumber.body.data.isActive).to.equal(true);
+
+      await ServiceCategory.findByPk(asString.body.data.id).then((s) => s.destroy());
+      await ServiceCategory.findByPk(asNumber.body.data.id).then((s) => s.destroy());
+    });
+
+    it('PATCH isActive: "maybe" 400 döner ve alanı adlandırır', async () => {
+      const category = categories[0];
+
+      const res = await supertest(app)
+        .patch(`/api/v1/categories/${category.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ isActive: 'maybe' });
+
+      expect(res.status).to.equal(400);
+      expect(res.body.success).to.equal(false);
+      expect(res.body.errors.join(' ')).to.include('isActive');
+    });
+
+    it('POST sortOrder: "abc" 400 döner (500 değil)', async () => {
+      const res = await supertest(app)
+        .post('/api/v1/categories')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'Sırasız Kategori', iconName: 'sort', sortOrder: 'abc' });
+
+      expect(res.status).to.equal(400);
+      expect(res.body.success).to.equal(false);
+      expect(res.body.errors.join(' ')).to.include('sortOrder');
+    });
+
+    it('PATCH sortOrder: "abc" 400 döner (500 değil)', async () => {
+      const category = categories[0];
+
+      const res = await supertest(app)
+        .patch(`/api/v1/categories/${category.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ sortOrder: 'abc' });
+
+      expect(res.status).to.equal(400);
+      expect(res.body.success).to.equal(false);
+      expect(res.body.errors.join(' ')).to.include('sortOrder');
+    });
+  });
 });
