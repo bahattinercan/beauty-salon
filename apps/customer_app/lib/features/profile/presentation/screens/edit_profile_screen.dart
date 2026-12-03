@@ -27,7 +27,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   void initState() {
     super.initState();
-    final user = ref.read(userProvider).asData?.value;
+    // #36 — `.value` keeps the last known profile even when a reload failed and
+    // the provider is in an error state; `asData` alone would blank the form.
+    final user = ref.read(userProvider).value;
     _nameController = TextEditingController(text: user?.fullName ?? '');
     _emailController = TextEditingController(text: user?.email ?? '');
     _phoneController = TextEditingController(text: user?.phone ?? '');

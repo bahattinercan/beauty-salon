@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/widgets/pill_bottom_nav.dart';
+import '../../../../core/extensions/error_extensions.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/utils/snackbar.dart';
 import '../../../../core/widgets/state_view.dart';
@@ -76,7 +77,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
     return appointmentsAsync.when(
       loading: () => const SkeletonList(count: 3, itemHeight: 90),
       error: (e, _) => ErrorState(
-        message: '${s.appointmentsLoadFailed}: $e',
+        message: '${s.appointmentsLoadFailed}: ${e.displayMessage}',
         onRetry: () => ref.read(appointmentsProvider.notifier).refresh(),
       ),
       data: (all) {

@@ -5,7 +5,9 @@ import '../../../../app/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/widgets/pill_bottom_nav.dart';
 import '../../../../app/theme/theme_provider.dart';
+import '../../../../core/extensions/error_extensions.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/widgets/state_view.dart';
 import '../../../appointments/presentation/providers/appointments_provider.dart';
 import '../../../favorites/presentation/providers/favorites_provider.dart';
 import '../../../notifications/presentation/providers/notifications_provider.dart';
@@ -23,14 +25,16 @@ class ProfileScreen extends ConsumerWidget {
     final colors = AppColors.of(context);
     final s = S.of(context);
     final userAsync = ref.watch(userProvider);
-    final user = userAsync.asData?.value;
+    // #36 — `.value` (not `asData`) keeps the last known profile on screen when
+    // a reload fails; the failure itself is reported through `hasError` below.
+    final user = userAsync.value;
     final isDark = ref.watch(themeProvider).asData?.value == ThemeMode.dark;
 
     // İstatistikler gerçek veriden gelir (eskiden const ['12','5','8'] idi).
     final appointmentCount =
-        ref.watch(appointmentsProvider).asData?.value.length;
-    final favoriteCount = ref.watch(favoritesProvider).asData?.value.length;
-    final reviewCount = ref.watch(myReviewsProvider).asData?.value.length;
+        ref.watch(appointmentsProvider).value?.length;
+    final favoriteCount = ref.watch(favoritesProvider).value?.length;
+    final reviewCount = ref.watch(myReviewsProvider).value?.length;
     String statText(int? value) => value?.toString() ?? '—';
 
     return Scaffold(
@@ -45,6 +49,17 @@ class ProfileScreen extends ConsumerWidget {
               isLoading: userAsync.isLoading,
             ),
           ),
+          // #36 — a failed profile load is an error, not an empty profile.
+          if (userAsync.hasError)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                child: ErrorState(
+                  message: userAsync.error!.displayMessage,
+                  onRetry: () => ref.read(userProvider.notifier).refresh(),
+                ),
+              ),
+            ),
           SliverPadding(
             // Pill nav yüzen katman (extendBody): son menü satırı altında
             // kalmasın diye sliver dolgunun altı pill yüksekliği kadar artırıldı.

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/error/failure_guard.dart';
 import '../../../salon_discovery/domain/entities/salon.dart';
 import '../../domain/repositories/favorites_repository.dart';
 import '../../domain/usecases/get_favorite_ids_usecase.dart';
@@ -7,10 +8,12 @@ import '../../domain/usecases/toggle_favorite_usecase.dart';
 
 class FavoritesNotifier extends AsyncNotifier<Set<String>> {
   @override
-  Future<Set<String>> build() async {
-    final result = await getIt<GetFavoriteIdsUseCase>()();
-    return result.fold((_) => {}, (ids) => ids);
-  }
+  Future<Set<String>> build() => _fetch();
+
+  /// #36 — a failure becomes `AsyncError`, not an empty set that reads as
+  /// "no favorites".
+  Future<Set<String>> _fetch() async =>
+      valueOrThrow(await getIt<GetFavoriteIdsUseCase>()());
 
   bool isFavorite(String salonId) =>
       state.asData?.value.contains(salonId) ?? false;
@@ -29,11 +32,7 @@ class FavoritesNotifier extends AsyncNotifier<Set<String>> {
 
   Future<void> refresh() async {
     state = const AsyncLoading();
-    final result = await getIt<GetFavoriteIdsUseCase>()();
-    state = result.fold(
-      (_) => const AsyncData({}),
-      (ids) => AsyncData(ids),
-    );
+    state = await AsyncValue.guard(_fetch);
   }
 }
 

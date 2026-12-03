@@ -1,6 +1,7 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/error/failure_guard.dart';
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/notification_page.dart';
 import '../../domain/usecases/get_notifications_usecase.dart';
@@ -16,23 +17,28 @@ class NotificationsNotifier extends AsyncNotifier<NotificationPage> {
   @override
   Future<NotificationPage> build() => _fetch(1);
 
-  Future<NotificationPage> _fetch(int page) async {
-    final result = await getIt<GetNotificationsUseCase>()(page: page, isRead: isRead);
-    return result.fold((failure) => throw failure, (page) => page);
-  }
+  Future<NotificationPage> _fetch(int page) async => valueOrThrow(
+        await getIt<GetNotificationsUseCase>()(page: page, isRead: isRead),
+      );
 
   Future<void> loadMore() async {
     final current = state.asData?.value;
     if (current == null || !current.hasNextPage || current.loadingMore) return;
 
     state = AsyncData(current.copyWith(loadingMore: true));
-    final next = await _fetch(current.page + 1);
-    state = AsyncData(NotificationPage(
-      items: [...current.items, ...next.items],
-      page: next.page,
-      totalPages: next.totalPages,
-      total: next.total,
-    ));
+    try {
+      final next = await _fetch(current.page + 1);
+      state = AsyncData(NotificationPage(
+        items: [...current.items, ...next.items],
+        page: next.page,
+        totalPages: next.totalPages,
+        total: next.total,
+      ));
+    } on Failure catch (failure, stackTrace) {
+      // #36 — the next page failed: expose the failure (the screen offers a
+      // retry) instead of leaving the loading spinner on forever.
+      state = AsyncError<NotificationPage>(failure, stackTrace);
+    }
   }
 
   Future<void> refresh() async {
@@ -69,10 +75,8 @@ final notificationsProvider =
 /// Profil menüsündeki kırmızı badge bu provider'dan okunur.
 class UnreadCountNotifier extends AsyncNotifier<int> {
   @override
-  Future<int> build() async {
-    final result = await getIt<GetUnreadCountUseCase>()();
-    return result.fold((failure) => throw failure, (count) => count);
-  }
+  Future<int> build() async =>
+      valueOrThrow(await getIt<GetUnreadCountUseCase>()());
 }
 
 final unreadCountProvider =

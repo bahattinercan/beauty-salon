@@ -1,5 +1,6 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:customer_app/core/di/injection.dart';
+import 'package:customer_app/core/error/failures.dart';
 import 'package:customer_app/features/notifications/domain/entities/notification_item.dart';
 import 'package:customer_app/features/notifications/domain/entities/notification_page.dart';
 import 'package:customer_app/features/notifications/domain/repositories/notification_repository.dart';
@@ -107,5 +108,54 @@ void main() {
 
   test('unreadCountProvider sayıyı döner', () async {
     expect(await container.read(unreadCountProvider.future), 1);
+  });
+
+  // #36 — a failed page must surface as an error, not as an empty list.
+  test('a failed page load exposes an error state', () async {
+    when(() => mockRepo.getNotifications(
+          page: any(named: 'page'),
+          limit: any(named: 'limit'),
+          isRead: any(named: 'isRead'),
+        )).thenAnswer((_) async => const Left(NetworkFailure()));
+
+    AsyncValue<NotificationPage>? captured;
+    final sub = container.listen(
+      notificationsProvider(null),
+      (_, next) => captured = next,
+      fireImmediately: true,
+    );
+    await pumpEventQueue();
+    sub.close();
+
+    expect(captured?.hasError, isTrue);
+    expect(captured?.error, isA<NetworkFailure>());
+    expect(captured?.asData, isNull);
+  });
+
+  test('a failed next page becomes an error state instead of spinning forever',
+      () async {
+    when(() => mockRepo.getNotifications(
+          page: any(named: 'page'),
+          limit: any(named: 'limit'),
+          isRead: any(named: 'isRead'),
+        )).thenAnswer((invocation) async {
+      final pageArg = invocation.namedArguments[#page] as int;
+      if (pageArg == 1) {
+        return const Right(NotificationPage(
+          items: [n1],
+          page: 1,
+          totalPages: 2,
+          total: 2,
+        ));
+      }
+      return const Left(NetworkFailure());
+    });
+
+    await container.read(notificationsProvider(null).future);
+    await container.read(notificationsProvider(null).notifier).loadMore();
+
+    final state = container.read(notificationsProvider(null));
+    expect(state.hasError, isTrue);
+    expect(state.error, isA<NetworkFailure>());
   });
 }
