@@ -4,6 +4,7 @@ import 'package:injectable/injectable.dart';
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/salon.dart';
 import '../../domain/entities/salon_filter.dart';
+import '../../domain/entities/salon_page.dart';
 import '../../domain/repositories/salons_repository.dart';
 import '../datasources/salons_remote_datasource.dart';
 import '../models/salon_model.dart';
@@ -14,10 +15,14 @@ class SalonsRepositoryImpl implements SalonsRepository {
   SalonsRepositoryImpl(this._remote);
 
   @override
-  Future<Either<Failure, List<Salon>>> getSalons(SalonFilter filter) async {
+  Future<Either<Failure, SalonPage>> getSalons(
+    SalonFilter filter, {
+    int page = 1,
+  }) async {
     try {
-      final models = await _remote.getSalons(filter);
-      return Right(models.map((m) => m.toEntity()).toList());
+      // #37 — sayfa bilgisi (`meta`) korunur; `total`/`totalPages` ekranda.
+      final pageModel = await _remote.getSalons(filter, page: page);
+      return Right(pageModel.toEntity());
     } on DioException catch (e) {
       return Left(ServerFailure(e.message ?? 'Sunucu hatası'));
     } catch (_) {

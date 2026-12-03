@@ -47,8 +47,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // floating SnackBar alttaki aksiyon butonlarını (booking "Devam") kapatıyordu.
     final locationDenied =
         ref.watch(locationProvider).error is LocationPermissionDeniedFailure;
-    final allSalons =
-        ref.watch(salonsProvider(const SalonFilter())).asData?.value ?? [];
+    // #37 — `salonsProvider` artık sayfa taşır; home yalnız ilk sayfayı kullanır.
+    final allSalons = ref
+            .watch(salonsProvider(const SalonFilter()))
+            .asData
+            ?.value
+            .items ??
+        const <Salon>[];
     final topRated = [...allSalons]
       ..sort((a, b) => b.ratingAvg.compareTo(a.ratingAvg));
 

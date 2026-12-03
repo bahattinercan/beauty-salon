@@ -45,20 +45,23 @@ class SalonFilter {
     bool? verifiedOnly,
     String? sortBy,
     double? maxDistanceKm,
-  }) =>
-      SalonFilter(
-        search: search ?? this.search,
-        categoryId: categoryId ?? this.categoryId,
-        minRating: minRating ?? this.minRating,
-        priceRange: priceRange ?? this.priceRange,
-        verifiedOnly: verifiedOnly ?? this.verifiedOnly,
-        sortBy: sortBy ?? this.sortBy,
-        maxDistanceKm: maxDistanceKm ?? this.maxDistanceKm,
-      );
+  }) => SalonFilter(
+    search: search ?? this.search,
+    categoryId: categoryId ?? this.categoryId,
+    minRating: minRating ?? this.minRating,
+    priceRange: priceRange ?? this.priceRange,
+    verifiedOnly: verifiedOnly ?? this.verifiedOnly,
+    sortBy: sortBy ?? this.sortBy,
+    maxDistanceKm: maxDistanceKm ?? this.maxDistanceKm,
+  );
 
   /// `GET /salons` query parametreleri. Boş/varsayılan değerler gönderilmez.
-  Map<String, String> toQueryParameters({int limit = 50}) {
-    final params = <String, String>{'limit': '$limit'};
+  ///
+  /// #37 — `page` artık parametredir: discover listesi sayfa sayfa ilerler ve
+  /// `totalPages` bitince durur. Varsayılan sayfa boyutu API'nin varsayılanı (20);
+  /// üst sınır `paginate()` içinde 100'de kırpılır.
+  Map<String, String> toQueryParameters({int page = 1, int limit = 20}) {
+    final params = <String, String>{'page': '$page', 'limit': '$limit'};
     if (search.isNotEmpty) params['search'] = search;
     if (categoryId != null) params['categoryId'] = categoryId!;
     if (minRating > 0) params['minRating'] = minRating.toString();
@@ -81,12 +84,12 @@ class SalonFilter {
 
   @override
   int get hashCode => Object.hash(
-        search,
-        categoryId,
-        minRating,
-        priceRange,
-        verifiedOnly,
-        sortBy,
-        maxDistanceKm,
-      );
+    search,
+    categoryId,
+    minRating,
+    priceRange,
+    verifiedOnly,
+    sortBy,
+    maxDistanceKm,
+  );
 }

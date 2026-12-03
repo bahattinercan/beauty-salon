@@ -1,6 +1,7 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:customer_app/core/error/failures.dart';
 import 'package:customer_app/features/salon_discovery/domain/entities/salon.dart';
+import 'package:customer_app/features/salon_discovery/domain/entities/salon_page.dart';
 import 'package:customer_app/features/salon_discovery/domain/entities/salon_filter.dart';
 import 'package:customer_app/features/salon_discovery/domain/repositories/salons_repository.dart';
 import 'package:customer_app/features/salon_discovery/domain/usecases/get_salons_usecase.dart';
@@ -30,37 +31,48 @@ void main() {
     sut = GetSalonsUseCase(mockRepo);
   });
 
-  test('başarılı çağrıda Right(List<Salon>) döner', () async {
-    when(() => mockRepo.getSalons(any()))
-        .thenAnswer((_) async => const Right([tSalon]));
+  const tPage = SalonPage(items: [tSalon], total: 7, totalPages: 3);
+
+  test('başarılı çağrıda Right(SalonPage) döner', () async {
+    when(() => mockRepo.getSalons(any(), page: any(named: 'page')))
+        .thenAnswer((_) async => const Right(tPage));
 
     const filter = SalonFilter(search: 'saç');
     final result = await sut(filter);
 
-    expect(result, const Right([tSalon]));
-    verify(() => mockRepo.getSalons(filter)).called(1);
+    expect(result, const Right(tPage));
+    verify(() => mockRepo.getSalons(filter, page: 1)).called(1);
+  });
+
+  test('page parametresi repoya iletilir (#37 load-more)', () async {
+    when(() => mockRepo.getSalons(any(), page: any(named: 'page')))
+        .thenAnswer((_) async => const Right(tPage));
+
+    await sut(const SalonFilter(), page: 2);
+
+    verify(() => mockRepo.getSalons(const SalonFilter(), page: 2)).called(1);
   });
 
   test('boş filtre backend’e aynı nesne olarak iletilir', () async {
-    when(() => mockRepo.getSalons(any()))
-        .thenAnswer((_) async => const Right(<Salon>[]));
+    when(() => mockRepo.getSalons(any(), page: any(named: 'page')))
+        .thenAnswer((_) async => const Right(SalonPage(items: <Salon>[])));
 
     await sut(const SalonFilter());
 
-    verify(() => mockRepo.getSalons(const SalonFilter())).called(1);
+    verify(() => mockRepo.getSalons(const SalonFilter(), page: 1)).called(1);
   });
 
-  test('boş sonuç edge case: Right([]) döner', () async {
-    when(() => mockRepo.getSalons(any()))
-        .thenAnswer((_) async => const Right(<Salon>[]));
+  test('boş sonuç edge case: boş sayfa döner', () async {
+    when(() => mockRepo.getSalons(any(), page: any(named: 'page')))
+        .thenAnswer((_) async => const Right(SalonPage(items: <Salon>[])));
 
     final result = await sut(const SalonFilter(search: 'yok'));
 
-    expect(result.fold((_) => null, (list) => list), isEmpty);
+    expect(result.fold((_) => null, (page) => page.items), isEmpty);
   });
 
   test('ServerFailure durumunda Left(ServerFailure) döner', () async {
-    when(() => mockRepo.getSalons(any()))
+    when(() => mockRepo.getSalons(any(), page: any(named: 'page')))
         .thenAnswer((_) async => const Left(ServerFailure('Sunucu hatası')));
 
     final result = await sut(const SalonFilter());
@@ -69,7 +81,7 @@ void main() {
   });
 
   test('NetworkFailure durumunda Left(NetworkFailure) döner', () async {
-    when(() => mockRepo.getSalons(any()))
+    when(() => mockRepo.getSalons(any(), page: any(named: 'page')))
         .thenAnswer((_) async => const Left(NetworkFailure()));
 
     final result = await sut(const SalonFilter());

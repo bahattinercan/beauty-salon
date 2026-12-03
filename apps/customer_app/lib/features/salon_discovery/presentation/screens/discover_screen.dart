@@ -52,13 +52,22 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final s = S.of(context);
-    final notifier = ref.read(discoverProvider(widget.initialCategory).notifier);
+    final notifier = ref.read(
+      discoverProvider(widget.initialCategory).notifier,
+    );
     final state = ref.watch(discoverProvider(widget.initialCategory));
     final categories = ref.watch(categoriesProvider).asData?.value ?? const [];
     final location = ref.watch(locationProvider).asData?.value;
     final salonsAsync = ref.watch(salonsProvider(state.filter));
+    final page = salonsAsync.asData?.value;
     final results = notifier.applyClientFilter(
-        salonsAsync.asData?.value ?? const <Salon>[], location);
+      page?.items ?? const <Salon>[],
+      location,
+    );
+    // #37 — başlıktaki sayı backend `meta.total`ıdır (yüklenen satır sayısı
+    // değil). `total` yoksa/sıfırsa yüklenen sayıya düşülür.
+    final totalCount = page?.resultCount ?? results.length;
+    final loadingMore = page?.loadingMore ?? false;
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -93,16 +102,22 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: state.filter.hasActiveFilters ? colors.primary : colors.surface,
+                        color: state.filter.hasActiveFilters
+                            ? colors.primary
+                            : colors.surface,
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(
-                          color: state.filter.hasActiveFilters ? colors.primary : colors.secondaryDark,
+                          color: state.filter.hasActiveFilters
+                              ? colors.primary
+                              : colors.secondaryDark,
                         ),
                       ),
                       child: Icon(
                         Icons.tune,
                         size: 20,
-                        color: state.filter.hasActiveFilters ? colors.onPrimary : colors.primary,
+                        color: state.filter.hasActiveFilters
+                            ? colors.onPrimary
+                            : colors.primary,
                       ),
                     ),
                   ),
@@ -114,7 +129,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
               child: Row(
                 children: [
                   Text(
-                    '${results.length} ${s.discoverSalonsFound}',
+                    '$totalCount ${s.discoverSalonsFound}',
                     style: TextStyle(fontSize: 13, color: colors.textSecondary),
                   ),
                   const Spacer(),
@@ -155,30 +170,73 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                           notifier.clear();
                         },
                       )
-                    : GridView.builder(
-                        // Alt boşluk: pill nav yüzen katman (extendBody).
-                      padding: EdgeInsets.fromLTRB(
-                          20, 8, 20, PillBottomNav.insetOf(context)),
-                        // Geniş ekranda 2 kolon kartları devasa yapıyordu
-                        // (1280px'te ~620x830 kutu, boş gövde).
-                        // Oran yerine mainAxisExtent: kart 4/5 görsel + gövde
-                        // yüksekliğini kendisi bildiriyor, böylece hücre ile
-                        // kart birebir aynı (liste zıplaması / taşma yok).
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: _gridColumns(context),
-                          mainAxisExtent: DiscoverSalonCard.extentFor(
-                            _gridCardWidth(context),
-                          ),
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                        ),
-                        itemCount: results.length,
-                        itemBuilder: (_, i) => DiscoverSalonCard(salon: results[i]),
-                      ),
+                    : _buildGrid(context, state, results, loadingMore),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// #37 — grid + load-more. Kaydırma sonuna yaklaşınca sonraki sayfa istenir;
+  /// `SalonPage.hasNextPage` false olduğunda veya istek sürerken `loadMore()`
+  /// kendini kısa devre eder, bu yüzden burada ek bir "bitti" kontrolü yok.
+  Widget _buildGrid(
+    BuildContext context,
+    DiscoverState state,
+    List<Salon> results,
+    bool loadingMore,
+  ) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        // extentAfter: kalan kaydırma mesafesi; sona yakın (200px) iste.
+        if (notification.metrics.extentAfter < 200) {
+          ref.read(salonsProvider(state.filter).notifier).loadMore();
+        }
+        return false;
+      },
+      child: Stack(
+        children: [
+          GridView.builder(
+            // Alt boşluk: pill nav yüzen katman (extendBody).
+            padding: EdgeInsets.fromLTRB(
+              20,
+              8,
+              20,
+              PillBottomNav.insetOf(context),
+            ),
+            // Geniş ekranda 2 kolon kartları devasa yapıyordu
+            // (1280px'te ~620x830 kutu, boş gövde).
+            // Oran yerine mainAxisExtent: kart 4/5 görsel + gövde
+            // yüksekliğini kendisi bildiriyor, böylece hücre ile kart birebir aynı
+            // (liste zıplaması / taşma yok).
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: _gridColumns(context),
+              mainAxisExtent: DiscoverSalonCard.extentFor(
+                _gridCardWidth(context),
+              ),
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+            ),
+            itemCount: results.length,
+            itemBuilder: (_, i) => DiscoverSalonCard(salon: results[i]),
+          ),
+          // Load-more göstergesi yalnız istek sürerken; sayfa bitince söner.
+          if (loadingMore)
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 12,
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

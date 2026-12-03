@@ -3,9 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('SalonFilter', () {
-    test('varsayılan filtre yalnızca limit taşır', () {
+    // #37 — varsayılan istek artık `page=1` taşır: liste sayfa sayfa ilerler.
+    test('varsayılan filtre page ve limit taşır', () {
       expect(const SalonFilter().toQueryParameters(),
-          {'limit': '50', 'sortBy': 'rating'});
+          {'page': '1', 'limit': '20', 'sortBy': 'rating'});
+    });
+
+    test('page parametresi gönderilir (load-more)', () {
+      expect(const SalonFilter().toQueryParameters(page: 3)['page'], '3');
+      expect(const SalonFilter().toQueryParameters(page: 2, limit: 12),
+          containsPair('limit', '12'));
     });
 
     test('aktif filtreler query parametresine dönüşür', () {
