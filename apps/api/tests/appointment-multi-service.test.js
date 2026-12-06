@@ -13,8 +13,19 @@ const createToken = (user) => jwt.sign(
 );
 
 const dateAfter = (days) => {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
+  const now = new Date();
+  const d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  // Anchor on the next Monday, then advance by `days` weekdays so tests never hit a weekend.
+  const daysUntilMonday = ((8 - d.getUTCDay()) % 7) || 7;
+  d.setUTCDate(d.getUTCDate() + daysUntilMonday);
+  let remaining = days;
+  while (remaining > 0) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const dow = d.getUTCDay();
+    if (dow !== 0 && dow !== 6) {
+      remaining -= 1;
+    }
+  }
   return d.toISOString().split('T')[0];
 };
 
