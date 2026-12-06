@@ -9,6 +9,9 @@ const { createSalonValidator, querySalonValidator, nearbyValidator, updateSalonV
 const { authenticateWhenIncludeInactive } = require('./guards');
 const { applyUuidParams } = require('../validators/uuid.validator');
 const { paginationRules } = require('../utils/pagination');
+const { createStaffValidator } = require('../validators/staff.validator');
+const { createServiceValidator } = require('../validators/service.validator');
+const { createProductValidator } = require('../validators/product.validator');
 const { query } = require('express-validator');
 const validate = require('../middlewares/validate');
 
@@ -40,15 +43,15 @@ router.post('/:id/confirm-phone-change', authenticate, authorize('SALON_OWNER'),
 // Staff sub-routes
 // #15: includeInactive bayrağı salon sahibi kimliği ister; bayraksız istek public kalır.
 router.get('/:salonId/staff', authenticateWhenIncludeInactive, staffController.getBySalon);
-router.post('/:salonId/staff', authenticate, authorize('SALON_OWNER'), staffController.create);
+router.post('/:salonId/staff', authenticate, authorize('SALON_OWNER', 'ADMIN'), createStaffValidator, validate, staffController.create);
 
 // Service sub-routes
 router.get('/:salonId/services', authenticateWhenIncludeInactive, serviceController.getBySalon);
-router.post('/:salonId/services', authenticate, authorize('SALON_OWNER'), serviceController.create);
+router.post('/:salonId/services', authenticate, authorize('SALON_OWNER', 'ADMIN'), createServiceValidator, validate, serviceController.create);
 
 // Product sub-routes (salon-scoped)
 router.get('/:salonId/products', productController.getBySalon);
-router.post('/:salonId/products', authenticate, authorize('SALON_OWNER'), productController.create);
+router.post('/:salonId/products', authenticate, authorize('SALON_OWNER', 'ADMIN'), createProductValidator, validate, productController.create);
 
 // Customer sub-routes (#2) — salonun randevu geçmişinden türetilir.
 // `search` filtresi + sayfalama kuralları burada tanımlı: salon.validator.js başka

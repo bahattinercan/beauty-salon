@@ -1,15 +1,20 @@
 const { body } = require('express-validator');
 
-// Yalnız PATCH /products/:id kullanır. Bağlı olmayan create/query validator'ları
-// kaldırıldı (bkz. docs/api/11-known-issues.md #23).
-const updateProductValidator = [
-  body('name').optional().trim().isLength({ min: 1, max: 200 }),
-  body('description').optional().trim().isLength({ max: 2000 }),
-  body('price').optional().isNumeric().withMessage('Fiyat sayısal olmalıdır'),
-  body('price').optional().isFloat({ min: 0 }).withMessage('Fiyat 0 veya daha büyük olmalıdır'),
-  body('stockQuantity').optional().isInt({ min: 0 }).withMessage('Stok miktarı 0 veya daha büyük olmalıdır'),
-  body('category').optional().trim().isLength({ max: 100 }),
-  body('images').optional().isArray(),
+const productFields = ({ required }) => [
+  body('name').optional(!required).isString().withMessage('name metin olmalıdır')
+    .bail().trim().isLength({ min: 1, max: 200 }).withMessage('name 1-200 karakter olmalıdır'),
+  body('description').optional({ values: 'null' }).isString().withMessage('description metin olmalıdır')
+    .bail().isLength({ max: 2000 }).withMessage('description en fazla 2000 karakter olabilir'),
+  body('price').optional(!required).isNumeric().withMessage('price sayısal olmalıdır')
+    .bail().isFloat({ min: 0 }).withMessage('price: Fiyat 0 veya daha büyük olmalıdır'),
+  body('stockQuantity').optional().isInt({ min: 0 }).withMessage('stockQuantity: Stok miktarı 0 veya daha büyük olmalıdır'),
+  body('category').optional({ values: 'null' }).isString().withMessage('category metin olmalıdır')
+    .bail().isLength({ max: 100 }).withMessage('category en fazla 100 karakter olabilir'),
+  body('images').optional().isArray().withMessage('images bir dizi olmalıdır'),
+  body('isActive').optional().isBoolean().withMessage('isActive true veya false olmalıdır'),
 ];
 
-module.exports = { updateProductValidator };
+const createProductValidator = productFields({ required: true });
+const updateProductValidator = productFields({ required: false });
+
+module.exports = { createProductValidator, updateProductValidator };

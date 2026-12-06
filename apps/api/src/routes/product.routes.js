@@ -9,10 +9,10 @@ const { applyUuidParams } = require('../validators/uuid.validator');
 applyUuidParams(router, { id: 'Ürün bulunamadı' });
 
 // Ürün güncelle (salon sahibi) — before /:id
-router.patch('/:id', authenticate, authorize('SALON_OWNER'), updateProductValidator, validate, productController.update);
+router.patch('/:id', authenticate, authorize('SALON_OWNER', 'ADMIN'), updateProductValidator, validate, productController.update);
 
 // Ürün sil / devre dışı bırak (salon sahibi) — before /:id
-router.delete('/:id', authenticate, authorize('SALON_OWNER'), productController.remove);
+router.delete('/:id', authenticate, authorize('SALON_OWNER', 'ADMIN'), productController.remove);
 
 // Tekil ürün getir (public)
 router.get('/:id', productController.getById);

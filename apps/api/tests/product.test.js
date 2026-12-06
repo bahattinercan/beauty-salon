@@ -215,6 +215,32 @@ describe('Product API', () => {
       await Product.findByPk(res.body.data.id).then(p => p.destroy());
     });
 
+    it('rejects invalid product create bodies with a field message (#18)', async () => {
+      const res = await supertest(app)
+        .post(`/api/v1/salons/${salon1.id}/products`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ name: '', price: 100 });
+      expect(res.status).to.equal(400);
+      expect(res.body.errors.some(message => message.includes('name'))).to.equal(true);
+    });
+
+    it('returns 404 when creating a product for a missing salon', async () => {
+      const res = await supertest(app)
+        .post('/api/v1/salons/00000000-0000-0000-0000-000000000000/products')
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ name: 'Missing Salon', price: 100 });
+      expect(res.status).to.equal(404);
+    });
+
+    it('allows ADMIN to create a product for another owner salon (#6)', async () => {
+      const res = await supertest(app)
+        .post(`/api/v1/salons/${salon2.id}/products`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'Admin Product', price: 100 });
+      expect(res.status).to.equal(201);
+      expect(res.body.data.salonId).to.equal(salon2.id);
+    });
+
     it('should return 403 when another owner tries to create', async () => {
       const res = await supertest(app)
         .post(`/api/v1/salons/${salon1.id}/products`)
@@ -285,6 +311,28 @@ describe('Product API', () => {
   // ==================== PATCH /products/:id ====================
 
   describe('PATCH /products/:id', () => {
+    it('rejects invalid product update bodies with a field message (#18)', async () => {
+      const product = await Product.create({ salonId: salon1.id, name: 'Invalid Target', price: 100 });
+      const res = await supertest(app)
+        .patch(`/api/v1/products/${product.id}`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ price: -1 });
+      expect(res.status).to.equal(400);
+      expect(res.body.errors.some(message => message.includes('price'))).to.equal(true);
+      await product.destroy();
+    });
+
+    it('allows ADMIN to update another owner salon product (#6)', async () => {
+      const product = await Product.create({ salonId: salon2.id, name: 'Admin Target', price: 100 });
+      const res = await supertest(app)
+        .patch(`/api/v1/products/${product.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'Admin Updated' });
+      expect(res.status).to.equal(200);
+      expect(res.body.data.name).to.equal('Admin Updated');
+      await product.destroy();
+    });
+
     it('should allow owner to update their product', async () => {
       const product = await Product.create({
         salonId: salon1.id,
@@ -390,7 +438,7 @@ describe('Product API', () => {
 
       expect(res.status).to.equal(400);
       expect(res.body.errors).to.be.an('array');
-      expect(res.body.errors).to.include('Fiyat 0 veya daha büyük olmalıdır');
+      expect(res.body.errors).to.include('price: Fiyat 0 veya daha büyük olmalıdır');
 
       await product.destroy();
     });
@@ -411,7 +459,7 @@ describe('Product API', () => {
 
       expect(res.status).to.equal(400);
       expect(res.body.errors).to.be.an('array');
-      expect(res.body.errors).to.include('Stok miktarı 0 veya daha büyük olmalıdır');
+      expect(res.body.errors).to.include('stockQuantity: Stok miktarı 0 veya daha büyük olmalıdır');
 
       await product.destroy();
     });

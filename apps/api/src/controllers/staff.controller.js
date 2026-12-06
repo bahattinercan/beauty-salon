@@ -15,7 +15,10 @@ const getBySalon = async (req, res, next) => {
     const includeInactive = req.query.includeInactive === 'true';
     if (includeInactive) {
       const salon = await Salon.findByPk(req.params.salonId);
-      if (!req.user || !salon || salon.ownerId !== req.user.id) {
+      if (!salon) {
+        return res.status(404).json({ success: false, message: 'Salon bulunamadı' });
+      }
+      if (!req.user || (req.user.role !== 'ADMIN' && salon.ownerId !== req.user.id)) {
         return res.status(403).json({ success: false, message: 'Bu salon üzerinde yetkiniz yok' });
       }
     }
@@ -43,7 +46,8 @@ const create = async (req, res, next) => {
   try {
     // Salon sahipliği kontrolü
     const salon = await Salon.findByPk(req.params.salonId);
-    if (!salon || salon.ownerId !== req.user.id) {
+    if (!salon) return res.status(404).json({ success: false, message: 'Salon bulunamadı' });
+    if (req.user.role !== 'ADMIN' && salon.ownerId !== req.user.id) {
       return res.status(403).json({ success: false, message: 'Bu salon üzerinde yetkiniz yok' });
     }
 
@@ -53,7 +57,7 @@ const create = async (req, res, next) => {
 
     if (serviceIds && serviceIds.length > 0) {
       const records = serviceIds.map(serviceId => ({ staffId: staff.id, serviceId }));
-      await StaffService.bulkCreate(records);
+      await StaffService.bulkCreate(records, { ignoreDuplicates: true });
     }
 
     const result = await Staff.findByPk(staff.id, {
@@ -72,7 +76,7 @@ const update = async (req, res, next) => {
     if (!staff) {
       return res.status(404).json({ success: false, message: 'Çalışan bulunamadı' });
     }
-    if (staff.salon.ownerId !== req.user.id) {
+    if (req.user.role !== 'ADMIN' && staff.salon.ownerId !== req.user.id) {
       return res.status(403).json({ success: false, message: 'Yetkiniz yok' });
     }
 
@@ -83,7 +87,7 @@ const update = async (req, res, next) => {
       await StaffService.destroy({ where: { staffId: staff.id } });
       if (serviceIds.length > 0) {
         const records = serviceIds.map(serviceId => ({ staffId: staff.id, serviceId }));
-        await StaffService.bulkCreate(records);
+        await StaffService.bulkCreate(records, { ignoreDuplicates: true });
       }
     }
 
@@ -103,7 +107,7 @@ const remove = async (req, res, next) => {
     if (!staff) {
       return res.status(404).json({ success: false, message: 'Çalışan bulunamadı' });
     }
-    if (staff.salon.ownerId !== req.user.id) {
+    if (req.user.role !== 'ADMIN' && staff.salon.ownerId !== req.user.id) {
       return res.status(403).json({ success: false, message: 'Yetkiniz yok' });
     }
 

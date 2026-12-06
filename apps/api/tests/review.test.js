@@ -285,6 +285,12 @@ describe('Review API', () => {
       visibleReviews.forEach(r => {
         expect(r.isVisible).to.equal(true); // Sadece görünür yorumlar döner
       });
+      expect(visibleReviews.some(review => review.comment === 'Hidden review')).to.equal(false);
+
+      const publicUnansweredCount = await Review.count({
+        where: { salonId: salon1.id, isVisible: true, salonReply: null },
+      });
+      expect(res.body.data.meta.unanswered).to.equal(publicUnansweredCount);
     });
   });
 

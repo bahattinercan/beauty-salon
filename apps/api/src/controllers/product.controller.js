@@ -48,7 +48,8 @@ const getById = async (req, res, next) => {
 const create = async (req, res, next) => {
   try {
     const salon = await Salon.findByPk(req.params.salonId);
-    if (!salon || salon.ownerId !== req.user.id) {
+    if (!salon) return res.status(404).json({ success: false, message: 'Salon bulunamadı' });
+    if (req.user.role !== 'ADMIN' && salon.ownerId !== req.user.id) {
       return res.status(403).json({ success: false, message: 'Bu salon üzerinde yetkiniz yok' });
     }
 
@@ -69,7 +70,8 @@ const update = async (req, res, next) => {
     if (!product) return res.status(404).json({ success: false, message: 'Ürün bulunamadı' });
 
     const salon = await Salon.findByPk(product.salonId);
-    if (!salon || salon.ownerId !== req.user.id) {
+    if (!salon) return res.status(404).json({ success: false, message: 'Salon bulunamadı' });
+    if (req.user.role !== 'ADMIN' && salon.ownerId !== req.user.id) {
       return res.status(403).json({ success: false, message: 'Yetkiniz yok' });
     }
 
@@ -87,7 +89,8 @@ const remove = async (req, res, next) => {
     if (!product) return res.status(404).json({ success: false, message: 'Ürün bulunamadı' });
 
     const salon = await Salon.findByPk(product.salonId);
-    if (!salon || salon.ownerId !== req.user.id) {
+    if (!salon) return res.status(404).json({ success: false, message: 'Salon bulunamadı' });
+    if (req.user.role !== 'ADMIN' && salon.ownerId !== req.user.id) {
       return res.status(403).json({ success: false, message: 'Yetkiniz yok' });
     }
 

@@ -67,8 +67,8 @@ describe('App-level routing & error handling', () => {
     });
 
     it('product.validator yalnız kullanılan validator\'ı dışa aktarır (#23)', () => {
-      const exported = Object.keys(require('../src/validators/product.validator'));
-      expect(exported).to.deep.equal(['updateProductValidator']);
+      const exported = Object.keys(require('../src/validators/product.validator')).sort();
+      expect(exported).to.deep.equal(['createProductValidator', 'updateProductValidator']);
     });
 
     it('auth middleware yalnız kullanılan middleware\'leri dışa aktarır (#23)', () => {

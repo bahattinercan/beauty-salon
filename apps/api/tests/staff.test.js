@@ -20,6 +20,8 @@ describe('Staff list includeInactive (#15)', () => {
   let owner1, owner2, salon1;
   let ownerToken, otherOwnerToken;
   let Staff;
+  let StaffService;
+  let adminToken;
 
   before(async () => {
     await syncDB();
@@ -29,7 +31,9 @@ describe('Staff list includeInactive (#15)', () => {
     salon1 = data.salons.salon1;
     ownerToken = createToken(owner1);
     otherOwnerToken = createToken(owner2);
+    adminToken = createToken(data.users.admin);
     Staff = require('../src/models').Staff;
+    StaffService = require('../src/models').StaffService;
   });
 
   after(async () => {
@@ -136,11 +140,70 @@ describe('Staff list includeInactive (#15)', () => {
     expect(res.body.success).to.equal(false);
   });
 
-  it('olmayan salon için 403 döner', async () => {
+  it('olmayan salon için 404 döner', async () => {
     const res = await supertest(app)
       .get('/api/v1/salons/00000000-0000-0000-0000-000000000000/staff?includeInactive=true')
       .set('Authorization', `Bearer ${ownerToken}`);
 
-    expect(res.status).to.equal(403);
+    expect(res.status).to.equal(404);
+  });
+
+  it('rejects invalid staff create and update bodies with field messages (#18)', async () => {
+    const create = await supertest(app)
+      .post(`/api/v1/salons/${salon1.id}/staff`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ fullName: '', title: 'Uzman' });
+    expect(create.status).to.equal(400);
+    expect(create.body.errors.some(message => message.includes('fullName'))).to.equal(true);
+
+    const staff = await createInactiveStaff();
+    const update = await supertest(app)
+      .patch(`/api/v1/staff/${staff.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ serviceIds: 'not-an-array' });
+    expect(update.status).to.equal(400);
+    expect(update.body.errors.some(message => message.includes('serviceIds'))).to.equal(true);
+  });
+
+  it('allows ADMIN to write staff to another owner salon and keeps owner isolation (#6)', async () => {
+    const adminCreate = await supertest(app)
+      .post(`/api/v1/salons/${salon1.id}/staff`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ fullName: 'Admin Staff', title: 'Uzman' });
+    expect(adminCreate.status).to.equal(201);
+
+    const staff = await createInactiveStaff();
+    const ownerUpdate = await supertest(app)
+      .patch(`/api/v1/staff/${staff.id}`)
+      .set('Authorization', `Bearer ${otherOwnerToken}`)
+      .send({ title: 'Yetkisiz' });
+    expect(ownerUpdate.status).to.equal(403);
+  });
+
+  it('returns 404 when creating staff for a missing salon', async () => {
+    const res = await supertest(app)
+      .post('/api/v1/salons/00000000-0000-0000-0000-000000000000/staff')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ fullName: 'Missing Salon', title: 'Uzman' });
+    expect(res.status).to.equal(404);
+  });
+
+  it('keeps repeated staff service links idempotent', async () => {
+    const service = data.services.service1;
+    const created = await supertest(app)
+      .post(`/api/v1/salons/${salon1.id}/staff`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ fullName: 'Linked Staff', title: 'Uzman', serviceIds: [service.id, service.id] });
+    expect(created.status).to.equal(201);
+
+    const linkCount = () => StaffService.count({ where: { staffId: created.body.data.id, serviceId: service.id } });
+    expect(await linkCount()).to.equal(1);
+
+    const updated = await supertest(app)
+      .patch(`/api/v1/staff/${created.body.data.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ serviceIds: [service.id, service.id] });
+    expect(updated.status).to.equal(200);
+    expect(await linkCount()).to.equal(1);
   });
 });

@@ -145,6 +145,13 @@ describe('Service & Staff API', () => {
 
       expect(res.status).to.equal(401);
     });
+
+    it('returns 404 for a missing salon when requesting inactive services', async () => {
+      const res = await supertest(app)
+        .get('/api/v1/salons/00000000-0000-0000-0000-000000000000/services?includeInactive=true')
+        .set('Authorization', `Bearer ${ownerToken}`);
+      expect(res.status).to.equal(404);
+    });
   });
 
   describe('POST /salons/:salonId/services', () => {
@@ -181,7 +188,42 @@ describe('Service & Staff API', () => {
 
       expect(res).to.have.property('status', 400);
       expect(res.body.success).to.equal(false);
-      expect(res.body.errors).to.be.an('array').that.includes('Fiyat sayısal olmalıdır');
+      expect(res.body.errors).to.be.an('array').that.includes('price sayısal olmalıdır');
+    });
+
+    it('rejects invalid service create bodies with a field message (#18)', async () => {
+      const res = await supertest(app)
+        .post(`/api/v1/salons/${salon1.id}/services`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ categoryId: 'bad-id', name: 'Invalid', price: 100, durationMinutes: 30 });
+      expect(res.status).to.equal(400);
+      expect(res.body.errors.some(message => message.includes('categoryId'))).to.equal(true);
+    });
+
+    it('returns 404 when creating a service for a missing salon', async () => {
+      const res = await supertest(app)
+        .post('/api/v1/salons/00000000-0000-0000-0000-000000000000/services')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ categoryId: data.categories[0].id, name: 'Missing Salon', price: 100, durationMinutes: 30 });
+      expect(res.status).to.equal(404);
+    });
+
+    it('allows ADMIN to create service for another owner salon (#6)', async () => {
+      const res = await supertest(app)
+        .post(`/api/v1/salons/${data.salons.salon2.id}/services`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ categoryId: data.categories[0].id, name: 'Admin Service', price: 100, durationMinutes: 30 });
+      expect(res.status).to.equal(201);
+      expect(res.body.data.salonId).to.equal(data.salons.salon2.id);
+    });
+
+    it('validates the documented service router path too (#18)', async () => {
+      const res = await supertest(app)
+        .post(`/api/v1/services/salons/${salon1.id}/services`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ categoryId: data.categories[0].id, name: 'Invalid Alt Path', price: -1, durationMinutes: 30 });
+      expect(res.status).to.equal(400);
+      expect(res.body.errors.some(message => message.includes('price'))).to.equal(true);
     });
 
     it('should return 403 when another owner tries to add service', async () => {
@@ -202,6 +244,16 @@ describe('Service & Staff API', () => {
   });
 
   describe('PATCH /services/:id', () => {
+    it('rejects invalid service update bodies with a field message (#18)', async () => {
+      const service = await Service.findOne({ where: { salonId: salon1.id } });
+      const res = await supertest(app)
+        .patch(`/api/v1/services/${service.id}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ durationMinutes: 0 });
+      expect(res.status).to.equal(400);
+      expect(res.body.errors.some(message => message.includes('durationMinutes'))).to.equal(true);
+    });
+
     it('should allow salon owner to update their service', async () => {
       const service = await Service.findOne({ where: { salonId: salon1.id } });
       const token = createToken(owner1);
