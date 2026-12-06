@@ -1,4 +1,4 @@
-const supertest = require('supertest');
+﻿const supertest = require('supertest');
 const { expect } = require('chai');
 const app = require('../src/app');
 const { syncDB } = require('./setup');
@@ -131,7 +131,7 @@ describe('App-level routing & error handling', () => {
     it('eşik aşılınca 429 + Türkçe gövde döner (yalnız bu testte açık)', async () => {
       const { setRateLimitEnabled, authLimiter } = require('../src/middlewares/rateLimiters');
       const savedMax = process.env.RATE_LIMIT_AUTH_MAX;
-      process.env.RATE_LIMIT_AUTH_MAX = '2';
+      process.env.RATE_LIMIT_AUTH_MAX = '10';
 
       // Önce kapalıyken 3 istek de 429 olmamalı (varsayılan davranış korunuyor)
       const before = [];
@@ -140,7 +140,14 @@ describe('App-level routing & error handling', () => {
       }
       before.forEach((res) => expect(res.status).to.not.equal(429));
 
+      const { Setting } = require('../src/models');
+      await Setting.upsert({ key: 'rateLimitingEnabled', value: false });
       setRateLimitEnabled(true);
+      const unthrottled = [];
+      for (let i = 0; i < 3; i += 1) unthrottled.push(await request.post('/api/v1/auth/login').send({ email: 'none@test.com', password: 'bad' }));
+      expect(unthrottled.every((res) => res.status !== 429)).to.equal(true);
+      await Setting.upsert({ key: 'rateLimitingEnabled', value: true });
+      await Setting.upsert({ key: 'maxLoginAttempts', value: 2 });
       try {
         const after = [];
         for (let i = 0; i < 3; i += 1) {
@@ -157,6 +164,7 @@ describe('App-level routing & error handling', () => {
         expect(after[2].headers).to.have.property('ratelimit-policy');
       } finally {
         setRateLimitEnabled(false);
+        await Setting.destroy({ where: { key: ['rateLimitingEnabled', 'maxLoginAttempts'] } });
         if (savedMax === undefined) delete process.env.RATE_LIMIT_AUTH_MAX;
         else process.env.RATE_LIMIT_AUTH_MAX = savedMax;
         // Aynı store sonraki testlere sızmasın

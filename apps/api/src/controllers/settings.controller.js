@@ -1,20 +1,9 @@
 const { Setting } = require('../models');
 const { successResponse } = require('../utils/helpers');
+const settingsService = require('../services/settings.service');
 
 // Varsayılan ayarlar — DB'de yoksa bunlarla doldurulur
-const DEFAULTS = {
-  platformName: 'Beauty Salon',
-  contactEmail: 'info@beautysalon.com',
-  supportPhone: '',
-  maxLoginAttempts: 5,
-  tokenDuration: '30',
-  rateLimitingEnabled: true,
-  emailNotificationsEnabled: true,
-  newSalonNotificationsEnabled: true,
-  newReviewNotificationsEnabled: true,
-  maintenanceModeEnabled: false,
-  language: 'system',
-};
+const DEFAULTS = settingsService.DEFAULTS;
 
 // language için kabul edilen değerler
 const ALLOWED_LANGUAGES = ['tr', 'en', 'system'];
@@ -117,10 +106,7 @@ function validateSettings(body) {
 // GET /settings (Admin)
 const getSettings = async (req, res, next) => {
   try {
-    const rows = await Setting.findAll();
-    const settings = { ...DEFAULTS };
-    for (const row of rows) settings[row.key] = row.value;
-    successResponse(res, settings);
+    successResponse(res, await settingsService.getSettings());
   } catch (error) {
     next(error);
   }
@@ -132,7 +118,8 @@ const updateSettings = async (req, res, next) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
 
     // #44 — geçersiz gövde yazılmaz: 400 + hangi alanın neden reddedildiği.
-    const errors = validateSettings(body);
+    const knownBody = Object.fromEntries(Object.entries(body).filter(([key]) => Object.hasOwn(DEFAULTS, key)));
+    const errors = validateSettings(knownBody);
     if (errors.length > 0) {
       return res.status(400).json({
         success: false,
@@ -142,15 +129,11 @@ const updateSettings = async (req, res, next) => {
       });
     }
 
-    for (const [key, value] of Object.entries(body)) {
+    for (const [key, value] of Object.entries(knownBody)) {
       await Setting.upsert({ key, value });
     }
 
-    const rows = await Setting.findAll();
-    const settings = { ...DEFAULTS };
-    for (const row of rows) settings[row.key] = row.value;
-
-    successResponse(res, settings);
+    successResponse(res, await settingsService.getSettings());
   } catch (error) {
     next(error);
   }

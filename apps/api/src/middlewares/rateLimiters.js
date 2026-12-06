@@ -5,6 +5,7 @@
 // istek anında okunur (`skip`), böylece bir test `setRateLimitEnabled(true)` ile
 // yalnız kendi kapsamında limiti açıp 429 davranışını doğrulayabilir (#32).
 const rateLimit = require('express-rate-limit');
+const { getSetting, getConfiguredSetting } = require('../services/settings.service');
 
 const isTest = process.env.NODE_ENV === 'test';
 
@@ -19,7 +20,7 @@ const setRateLimitEnabled = (enabled) => {
 const isRateLimitEnabled = () => state.enabled;
 
 // Limiti atla (kapalıyken hiç sayım yapılmaz)
-const skip = () => !state.enabled;
+const skip = async () => !state.enabled || !(await getSetting('rateLimitingEnabled'));
 
 const envInt = (name, fallback) => {
   const value = parseInt(process.env[name], 10);
@@ -39,7 +40,11 @@ const generalLimiter = rateLimit({
 // Login/register için sıkı limit (brute force). Eşik env ile düşürülebilir.
 const authLimiter = rateLimit({
   windowMs: 60000,
-  limit: () => envInt('RATE_LIMIT_AUTH_MAX', 10),
+  limit: async () => {
+    const fallback = envInt('RATE_LIMIT_AUTH_MAX', 10);
+    const configured = await getConfiguredSetting('maxLoginAttempts');
+    return configured || fallback;
+  },
   message: { success: false, message: 'Çok fazla giriş denemesi, lütfen 1 dakika bekleyiniz' },
   standardHeaders: true,
   legacyHeaders: false,

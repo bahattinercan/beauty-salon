@@ -1,4 +1,4 @@
-const supertest = require('supertest');
+﻿const supertest = require('supertest');
 const { expect } = require('chai');
 const app = require('../src/app');
 const { syncDB, seedTestData, teardownDB } = require('./setup');
@@ -139,7 +139,23 @@ describe('Auth API', () => {
   });
 
   describe('POST /auth/login', () => {
-    it('should login successfully with correct credentials', async () => {
+    it('tokenDuration setting controls issued access token lifetime', async () => {
+      const { Setting } = require('../src/models');
+      await Setting.upsert({ key: 'tokenDuration', value: '15' });
+      const res = await supertest(app).post('/api/v1/auth/login').send({ email: 'customer@test.com', password: 'Musteri123!' });
+      expect(res.status).to.equal(200);
+      const decoded = jwt.decode(res.body.data.accessToken);
+      expect(decoded.exp - decoded.iat).to.equal(15 * 60);
+      await Setting.destroy({ where: { key: 'tokenDuration' } });
+    });    it('uses the JWT_EXPIRATION fallback when tokenDuration has no row', async () => {
+      const { Setting } = require('../src/models');
+      await Setting.destroy({ where: { key: 'tokenDuration' } });
+      const res = await supertest(app).post('/api/v1/auth/login').send({ email: 'customer@test.com', password: 'Musteri123!' });
+      expect(res.status).to.equal(200);
+      const decoded = jwt.decode(res.body.data.accessToken);
+      const expectedSeconds = Number.parseInt(process.env.JWT_EXPIRATION || '15m', 10) * 60;
+      expect(decoded.exp - decoded.iat).to.equal(expectedSeconds);
+    });    it('should login successfully with correct credentials', async () => {
       const res = await supertest(app)
         .post('/api/v1/auth/login')
         .send({

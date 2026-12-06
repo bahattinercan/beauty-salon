@@ -10,6 +10,7 @@ const routes = require('./routes');
 const errorHandler = require('./middlewares/errorHandler');
 const { generalLimiter, authLimiter, refreshLimiter } = require('./middlewares/rateLimiters');
 const { UPLOAD_DEST, UPLOAD_URL_PREFIX } = require('./config/paths');
+const maintenance = require('./middlewares/maintenance');
 
 const app = express();
 
@@ -57,6 +58,7 @@ app.use('/api/v1/auth/refresh', refreshLimiter);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
+app.use(process.env.API_PREFIX || '/api/v1', maintenance);
 
 // ==================== LOGGING ====================
 

@@ -4,13 +4,16 @@ const { User } = require('../models');
 const { successResponse } = require('../utils/helpers');
 const crypto = require('crypto');
 const { sendPasswordChangedEmail, sendPasswordResetOtp } = require('../utils/mailer');
+const { getConfiguredSetting } = require('../services/settings.service');
 
 // Token üretme
-const generateTokens = (user) => {
+const generateTokens = async (user) => {
   const payload = { sub: user.id, email: user.email, role: user.role };
+  const configuredDuration = await getConfiguredSetting('tokenDuration');
+  const duration = Number(configuredDuration);
 
   const accessToken = jwt.sign(payload, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRATION || '15m',
+    expiresIn: Number.isInteger(duration) && duration > 0 ? `${duration}m` : (process.env.JWT_EXPIRATION || '15m'),
   });
 
   const refreshToken = jwt.sign(payload, process.env.JWT_REFRESH_SECRET, {
@@ -48,7 +51,7 @@ const register = async (req, res, next) => {
       role: role || 'CUSTOMER',
     });
 
-    const tokens = generateTokens(user);
+    const tokens = await generateTokens(user);
 
     // Refresh token'ı hashle ve kaydet
     const hashedRefresh = await bcrypt.hash(tokens.refreshToken, 12);
@@ -82,7 +85,7 @@ const login = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Email veya şifre hatalı' });
     }
 
-    const tokens = generateTokens(user);
+    const tokens = await generateTokens(user);
 
     const hashedRefresh = await bcrypt.hash(tokens.refreshToken, 12);
     await user.update({ refreshToken: hashedRefresh });
@@ -123,7 +126,7 @@ const refresh = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Geçersiz refresh token' });
     }
 
-    const tokens = generateTokens(user);
+    const tokens = await generateTokens(user);
     const hashedRefresh = await bcrypt.hash(tokens.refreshToken, 12);
     await user.update({ refreshToken: hashedRefresh });
 

@@ -1,4 +1,4 @@
-const supertest = require('supertest');
+﻿const supertest = require('supertest');
 const { expect } = require('chai');
 const jwt = require('jsonwebtoken');
 const app = require('../src/app');
@@ -79,7 +79,27 @@ describe('Settings API', () => {
       expect(again.body.data.platformName).to.equal('Güzellik Merkezi Pro');
     });
 
-    it('kısmi güncelleme diğer ayarları bozmaz', async () => {
+    it('bilinmeyen anahtarı yok sayar, bilinen geçersiz değeri alan adıyla reddeder', async () => {
+      const { Setting } = require('../src/models');
+      const res = await request.put('/api/v1/settings').set('Authorization', `Bearer ${adminToken}`).send({ arbitrarySetting: true });
+      expect(res.status).to.equal(200);
+      expect(await Setting.findByPk('arbitrarySetting')).to.equal(null);
+      const invalid = await request.put('/api/v1/settings').set('Authorization', `Bearer ${adminToken}`).send({ maintenanceModeEnabled: 'yes' });
+      expect(invalid.status).to.equal(400);
+      expect(invalid.body.message).to.include('maintenanceModeEnabled');
+    });
+
+    it('bakım ayarı APIyi kapatır, health/auth/settings erişimini açık tutar', async () => {
+      await request.put('/api/v1/settings').set('Authorization', `Bearer ${adminToken}`).send({ maintenanceModeEnabled: true });
+      const unavailable = await request.get('/api/v1/salons');
+      expect(unavailable.status).to.equal(503);
+      expect(unavailable.body).to.include({ success: false });
+      expect(unavailable.body.message).to.include('bakım');
+      expect((await request.get('/api/v1/health')).status).to.equal(200);
+      expect((await request.post('/api/v1/auth/login').send({})).status).to.equal(400);
+      expect((await request.get('/api/v1/settings').set('Authorization', `Bearer ${adminToken}`)).status).to.equal(200);
+      await request.put('/api/v1/settings').set('Authorization', `Bearer ${adminToken}`).send({ maintenanceModeEnabled: false });
+    });    it('kısmi güncelleme diğer ayarları bozmaz', async () => {
       await request
         .put('/api/v1/settings')
         .set('Authorization', `Bearer ${adminToken}`)
