@@ -3,7 +3,7 @@ const { sequelize } = require('../config/database');
 const { Appointment, AppointmentService, Service, Staff, Salon, StaffService, User } = require('../models');
 const { successResponse, paginate, paginationMeta } = require('../utils/helpers');
 const { serializeAppointment, appointmentItemsInclude } = require('../utils/appointmentSerializer');
-const { NOTIFICATION_EVENTS, notifySalonOwner } = require('../utils/notificationEvents');
+const { NOTIFICATION_EVENTS, notifySalonOwner, notifyUser } = require('../utils/notificationEvents');
 
 const MAX_SERVICES_PER_APPOINTMENT = 5;
 
@@ -570,6 +570,49 @@ const updateStatus = async (req, res, next) => {
         data: {
           appointmentId: appointment.id,
           customerName,
+          date: appointment.date,
+          startTime: appointment.startTime,
+        },
+      });
+    }
+
+    // #17 — customer notification for status transitions (CONFIRMED, CANCELLED, COMPLETED, NO_SHOW).
+    const salonName = appointment.salon ? appointment.salon.name : '';
+    const customerEventConfig = {
+      CONFIRMED: {
+        event: NOTIFICATION_EVENTS.APPOINTMENT_CONFIRMED,
+        title: 'Randevu onaylandı',
+        body: `${salonName} ${appointment.date} ${appointment.startTime} randevunuzu onayladı`,
+      },
+      CANCELLED: {
+        event: NOTIFICATION_EVENTS.APPOINTMENT_CANCELLED,
+        title: 'Randevu iptal edildi',
+        body: `${salonName} ${appointment.date} ${appointment.startTime} randevunuzu iptal etti`,
+      },
+      COMPLETED: {
+        event: NOTIFICATION_EVENTS.APPOINTMENT_COMPLETED,
+        title: 'Randevu tamamlandı',
+        body: `${salonName} ${appointment.date} ${appointment.startTime} randevunuz tamamlandı`,
+      },
+      NO_SHOW: {
+        event: NOTIFICATION_EVENTS.APPOINTMENT_NO_SHOW,
+        title: 'Randevuya gelinmedi',
+        body: `${salonName} ${appointment.date} ${appointment.startTime} randevunuz gelinmedi olarak işaretlendi`,
+      },
+    }[req.body.status];
+
+    if (customerEventConfig) {
+      await notifyUser({
+        userId: appointment.customerId,
+        actorId: req.user.id,
+        event: customerEventConfig.event,
+        eventId: appointment.id,
+        title: customerEventConfig.title,
+        body: customerEventConfig.body,
+        data: {
+          appointmentId: appointment.id,
+          salonId: appointment.salonId,
+          salonName,
           date: appointment.date,
           startTime: appointment.startTime,
         },

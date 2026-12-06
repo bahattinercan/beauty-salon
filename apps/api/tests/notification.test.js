@@ -676,4 +676,300 @@ describe('Notification API', () => {
       expect(rows[0].data.customerName).to.equal(customer.fullName);
     });
   });
+
+  // ==================== Müşteri olay bildirimleri (#17) ====================
+
+  describe('Customer event notifications (#17)', () => {
+    const { notifyUser, NOTIFICATION_EVENTS } = require('../src/utils/notificationEvents');
+    const { Appointment, Review } = require('../src/models');
+
+    const dateOffset = (days) => {
+      const date = new Date();
+      date.setDate(date.getDate() + days);
+      return date.toISOString().split('T')[0];
+    };
+
+    const createCustomerAppointment = (startTime) =>
+      supertest(app)
+        .post('/api/v1/appointments')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({
+          salonId: data.salons.salon1.id,
+          staffId: data.staff.staff1.id,
+          serviceIds: [data.services.service1.id],
+          date: dateOffset(8),
+          startTime,
+        });
+
+    const notificationsFor = async (userId, event, eventId) => {
+      const rows = await Notification.findAll({ where: { userId } });
+      return rows.filter(
+        (row) => row.data && row.data.event === event && row.data.eventId === eventId
+      );
+    };
+
+    it('appointment.confirmed: salon sahibi onayladığında müşteriye TEK bildirim yazar, tekrarda çoğaltmaz', async () => {
+      const created = await createCustomerAppointment('09:00');
+      expect(created.status).to.equal(201);
+      const appointmentId = created.body.data.id;
+
+      const res = await supertest(app)
+        .patch(`/api/v1/appointments/${appointmentId}/status`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ status: 'CONFIRMED' });
+      expect(res.status).to.equal(200);
+
+      const rows = await notificationsFor(
+        customer.id,
+        NOTIFICATION_EVENTS.APPOINTMENT_CONFIRMED,
+        appointmentId
+      );
+      expect(rows).to.have.length(1);
+      expect(rows[0].userId).to.equal(customer.id);
+      expect(rows[0].type).to.equal('APPOINTMENT');
+      expect(rows[0].data.event).to.equal('appointment.confirmed');
+      expect(rows[0].data.salonId).to.equal(data.salons.salon1.id);
+
+      // Repeated transition fails (400) and duplicate notifyUser call is a no-op.
+      const repeat = await supertest(app)
+        .patch(`/api/v1/appointments/${appointmentId}/status`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ status: 'CONFIRMED' });
+      expect(repeat.status).to.equal(400);
+
+      const dup = await notifyUser({
+        userId: customer.id,
+        actorId: owner1.id,
+        event: NOTIFICATION_EVENTS.APPOINTMENT_CONFIRMED,
+        eventId: appointmentId,
+        title: 'Randevu onaylandı',
+        body: 'Tekrar testi',
+      });
+      expect(dup).to.equal(null);
+
+      const after = await notificationsFor(
+        customer.id,
+        NOTIFICATION_EVENTS.APPOINTMENT_CONFIRMED,
+        appointmentId
+      );
+      expect(after).to.have.length(1);
+    });
+
+    it('appointment.cancelled: salon sahibi veya admin iptalinde müşteriye TEK bildirim yazar, müşteri kendi iptalinde almaz', async () => {
+      const byOwnerAppt = await createCustomerAppointment('10:00');
+      expect(byOwnerAppt.status).to.equal(201);
+      const ownerApptId = byOwnerAppt.body.data.id;
+
+      const ownerCancel = await supertest(app)
+        .patch(`/api/v1/appointments/${ownerApptId}/status`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ status: 'CANCELLED' });
+      expect(ownerCancel.status).to.equal(200);
+
+      const custRowsOwnerCancel = await notificationsFor(
+        customer.id,
+        NOTIFICATION_EVENTS.APPOINTMENT_CANCELLED,
+        ownerApptId
+      );
+      expect(custRowsOwnerCancel).to.have.length(1);
+      expect(custRowsOwnerCancel[0].userId).to.equal(customer.id);
+      expect(custRowsOwnerCancel[0].type).to.equal('APPOINTMENT');
+      expect(custRowsOwnerCancel[0].data.event).to.equal('appointment.cancelled');
+
+      // Repeated transition does not create a second row.
+      const repeatOwnerCancel = await supertest(app)
+        .patch(`/api/v1/appointments/${ownerApptId}/status`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ status: 'CANCELLED' });
+      expect(repeatOwnerCancel.status).to.equal(400);
+      expect(
+        await notificationsFor(customer.id, NOTIFICATION_EVENTS.APPOINTMENT_CANCELLED, ownerApptId)
+      ).to.have.length(1);
+
+      // Admin cancel also notifies customer (and salon owner).
+      const byAdminAppt = await createCustomerAppointment('11:00');
+      expect(byAdminAppt.status).to.equal(201);
+      const adminApptId = byAdminAppt.body.data.id;
+
+      const adminCancel = await supertest(app)
+        .patch(`/api/v1/appointments/${adminApptId}/status`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'CANCELLED' });
+      expect(adminCancel.status).to.equal(200);
+
+      const custRowsAdminCancel = await notificationsFor(
+        customer.id,
+        NOTIFICATION_EVENTS.APPOINTMENT_CANCELLED,
+        adminApptId
+      );
+      expect(custRowsAdminCancel).to.have.length(1);
+      expect(custRowsAdminCancel[0].type).to.equal('APPOINTMENT');
+      expect(custRowsAdminCancel[0].data.event).to.equal('appointment.cancelled');
+
+      // Customer cancelling its own appointment must NOT notify itself.
+      const byCustomerAppt = await createCustomerAppointment('12:00');
+      expect(byCustomerAppt.status).to.equal(201);
+      const customerApptId = byCustomerAppt.body.data.id;
+
+      const selfCancel = await supertest(app)
+        .patch(`/api/v1/appointments/${customerApptId}/cancel`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({ reason: 'Kendi iptalim' });
+      expect(selfCancel.status).to.equal(200);
+
+      const selfRows = await notificationsFor(
+        customer.id,
+        NOTIFICATION_EVENTS.APPOINTMENT_CANCELLED,
+        customerApptId
+      );
+      expect(selfRows).to.have.length(0);
+    });
+
+    it('appointment.completed: randevu tamamlandığında müşteriye TEK bildirim yazar, tekrarda çoğaltmaz', async () => {
+      const appointment = await Appointment.create({
+        customerId: customer.id,
+        salonId: data.salons.salon1.id,
+        staffId: data.staff.staff1.id,
+        serviceId: data.services.service1.id,
+        date: dateOffset(-2),
+        startTime: '10:00:00',
+        endTime: '10:45:00',
+        status: 'CONFIRMED',
+      });
+
+      const res = await supertest(app)
+        .patch(`/api/v1/appointments/${appointment.id}/status`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ status: 'COMPLETED' });
+      expect(res.status).to.equal(200);
+
+      const rows = await notificationsFor(
+        customer.id,
+        NOTIFICATION_EVENTS.APPOINTMENT_COMPLETED,
+        appointment.id
+      );
+      expect(rows).to.have.length(1);
+      expect(rows[0].userId).to.equal(customer.id);
+      expect(rows[0].type).to.equal('APPOINTMENT');
+      expect(rows[0].data.event).to.equal('appointment.completed');
+
+      const repeat = await supertest(app)
+        .patch(`/api/v1/appointments/${appointment.id}/status`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ status: 'COMPLETED' });
+      expect(repeat.status).to.equal(400);
+      expect(
+        await notificationsFor(customer.id, NOTIFICATION_EVENTS.APPOINTMENT_COMPLETED, appointment.id)
+      ).to.have.length(1);
+    });
+
+    it('appointment.no_show: randevu NO_SHOW işaretlendiğinde müşteriye TEK bildirim yazar, tekrarda çoğaltmaz', async () => {
+      const appointment = await Appointment.create({
+        customerId: customer.id,
+        salonId: data.salons.salon1.id,
+        staffId: data.staff.staff1.id,
+        serviceId: data.services.service1.id,
+        date: dateOffset(-1),
+        startTime: '14:00:00',
+        endTime: '14:45:00',
+        status: 'CONFIRMED',
+      });
+
+      const res = await supertest(app)
+        .patch(`/api/v1/appointments/${appointment.id}/status`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ status: 'NO_SHOW' });
+      expect(res.status).to.equal(200);
+
+      const rows = await notificationsFor(
+        customer.id,
+        NOTIFICATION_EVENTS.APPOINTMENT_NO_SHOW,
+        appointment.id
+      );
+      expect(rows).to.have.length(1);
+      expect(rows[0].userId).to.equal(customer.id);
+      expect(rows[0].type).to.equal('APPOINTMENT');
+      expect(rows[0].data.event).to.equal('appointment.no_show');
+
+      const repeat = await supertest(app)
+        .patch(`/api/v1/appointments/${appointment.id}/status`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ status: 'NO_SHOW' });
+      expect(repeat.status).to.equal(400);
+      expect(
+        await notificationsFor(customer.id, NOTIFICATION_EVENTS.APPOINTMENT_NO_SHOW, appointment.id)
+      ).to.have.length(1);
+    });
+
+    it('review.replied: salon sahibi yoruma yanıt verdiğinde müşteriye TEK bildirim yazar, ikinci yanıtta çoğaltmaz', async () => {
+      const appointment = await Appointment.create({
+        customerId: customer.id,
+        salonId: data.salons.salon1.id,
+        staffId: data.staff.staff1.id,
+        serviceId: data.services.service1.id,
+        date: dateOffset(-4),
+        startTime: '11:00:00',
+        endTime: '11:45:00',
+        status: 'COMPLETED',
+      });
+
+      const review = await Review.create({
+        customerId: customer.id,
+        salonId: data.salons.salon1.id,
+        appointmentId: appointment.id,
+        rating: 5,
+        comment: 'Yanıt bildirimi testi',
+      });
+
+      const firstReply = await supertest(app)
+        .patch(`/api/v1/reviews/${review.id}/reply`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ reply: 'Çok teşekkür ederiz!' });
+      expect(firstReply.status).to.equal(200);
+
+      const rows = await notificationsFor(
+        customer.id,
+        NOTIFICATION_EVENTS.REVIEW_REPLIED,
+        review.id
+      );
+      expect(rows).to.have.length(1);
+      expect(rows[0].userId).to.equal(customer.id);
+      expect(rows[0].type).to.equal('REVIEW');
+      expect(rows[0].data.event).to.equal('review.replied');
+      expect(rows[0].data.salonId).to.equal(data.salons.salon1.id);
+
+      // Updating the reply does not create a second notification row.
+      const secondReply = await supertest(app)
+        .patch(`/api/v1/reviews/${review.id}/reply`)
+        .set('Authorization', `Bearer ${owner1Token}`)
+        .send({ reply: 'Güncellenmiş yanıtımız!' });
+      expect(secondReply.status).to.equal(200);
+
+      const after = await notificationsFor(
+        customer.id,
+        NOTIFICATION_EVENTS.REVIEW_REPLIED,
+        review.id
+      );
+      expect(after).to.have.length(1);
+    });
+
+    it('notifyUser: aktör alıcı ile aynıysa bildirim yazmaz', async () => {
+      const result = await notifyUser({
+        userId: customer.id,
+        actorId: customer.id,
+        event: NOTIFICATION_EVENTS.APPOINTMENT_CONFIRMED,
+        eventId: 'self-actor-check-1',
+        title: 'Kendi işlemi',
+        body: 'Yazılmamalı',
+      });
+      expect(result).to.equal(null);
+
+      const rows = await notificationsFor(
+        customer.id,
+        NOTIFICATION_EVENTS.APPOINTMENT_CONFIRMED,
+        'self-actor-check-1'
+      );
+      expect(rows).to.have.length(0);
+    });
+  });
 });

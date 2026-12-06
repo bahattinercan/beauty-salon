@@ -1,7 +1,7 @@
 const { sequelize } = require('../config/database');
 const { Review, Appointment, Salon, User, Service } = require('../models');
 const { successResponse, paginate, paginatedResponse, paginationMeta } = require('../utils/helpers');
-const { NOTIFICATION_EVENTS, notifySalonOwner } = require('../utils/notificationEvents');
+const { NOTIFICATION_EVENTS, notifySalonOwner, notifyUser } = require('../utils/notificationEvents');
 
 // POST /reviews
 const create = async (req, res, next) => {
@@ -151,7 +151,7 @@ const getMyReviews = async (req, res, next) => {
 const reply = async (req, res, next) => {
   try {
     const review = await Review.findByPk(req.params.id, {
-      include: [{ model: Salon, as: 'salon', attributes: ['ownerId'] }],
+      include: [{ model: Salon, as: 'salon', attributes: ['id', 'name', 'ownerId'] }],
     });
 
     if (!review) {
@@ -164,6 +164,22 @@ const reply = async (req, res, next) => {
     await review.update({
       salonReply: req.body.reply,
       salonReplyAt: new Date(),
+    });
+
+    // #17 — notify customer when the salon owner replies to their review.
+    const salonName = review.salon ? review.salon.name : '';
+    await notifyUser({
+      userId: review.customerId,
+      actorId: req.user.id,
+      event: NOTIFICATION_EVENTS.REVIEW_REPLIED,
+      eventId: review.id,
+      title: 'Yorumunuza yanıt verildi',
+      body: `${salonName} yorumunuza yanıt verdi`,
+      data: {
+        reviewId: review.id,
+        salonId: review.salonId,
+        salonName,
+      },
     });
 
     successResponse(res, review);

@@ -10,15 +10,23 @@ const { Notification } = require('../models');
  */
 const NOTIFICATION_EVENTS = {
   APPOINTMENT_CREATED: 'appointment.created',
+  APPOINTMENT_CONFIRMED: 'appointment.confirmed',
   APPOINTMENT_CANCELLED: 'appointment.cancelled',
+  APPOINTMENT_COMPLETED: 'appointment.completed',
+  APPOINTMENT_NO_SHOW: 'appointment.no_show',
   REVIEW_CREATED: 'review.created',
+  REVIEW_REPLIED: 'review.replied',
 };
 
 // Notification.type ENUM'u olayla birebir eşlenir (şema değişikliği yok).
 const TYPE_BY_EVENT = {
   [NOTIFICATION_EVENTS.APPOINTMENT_CREATED]: 'APPOINTMENT',
+  [NOTIFICATION_EVENTS.APPOINTMENT_CONFIRMED]: 'APPOINTMENT',
   [NOTIFICATION_EVENTS.APPOINTMENT_CANCELLED]: 'APPOINTMENT',
+  [NOTIFICATION_EVENTS.APPOINTMENT_COMPLETED]: 'APPOINTMENT',
+  [NOTIFICATION_EVENTS.APPOINTMENT_NO_SHOW]: 'APPOINTMENT',
   [NOTIFICATION_EVENTS.REVIEW_CREATED]: 'REVIEW',
+  [NOTIFICATION_EVENTS.REVIEW_REPLIED]: 'REVIEW',
 };
 
 /**
@@ -41,28 +49,46 @@ const alreadyNotified = async (userId, type, event, eventId) => {
 };
 
 /**
+ * Writes a single in-app notification for an arbitrary recipient (#17).
+ *
+ * Skips and returns `null` when:
+ * - `userId` is missing or `event` has no mapped `Notification.type`,
+ * - the recipient is the actor (`userId === actorId`),
+ * - the same `(userId, type, event, eventId)` was already recorded.
+ */
+const notifyUser = async ({ userId, actorId, event, eventId, title, body, data }) => {
+  const type = TYPE_BY_EVENT[event];
+  if (!userId || !type) return null;
+  if (actorId && userId === actorId) return null;
+  if (await alreadyNotified(userId, type, event, eventId)) return null;
+
+  return Notification.create({
+    userId,
+    title,
+    body,
+    type,
+    data: { event, eventId, ...(data || {}) },
+  });
+};
+
+/**
  * Olay için salon sahibine TEK bildirim yazar (#4).
  *
  * Alıcı kuralı: olayın ait olduğu salonun sahibi (`salon.ownerId`) — bu
  * denetleyicilerdeki yetki kontrollerinin karşılaştırdığı aynı kullanıcı. Yeni
- * rol/uç uydurulmaz. Şu durumlarda yazmaz ve `null` döner:
- * - salon yok ya da sahibi yok,
- * - olayı yapan kişi salon sahibinin kendisi (kendi işlemi için bildirim yok),
- * - aynı olay + alıcı için kayıt zaten var (yinelenen bildirim yok).
+ * rol/uç uydurulmaz.
  */
 const notifySalonOwner = async ({ salon, actorId, event, eventId, title, body, data }) => {
-  const type = TYPE_BY_EVENT[event];
-  if (!salon || !salon.ownerId || !type) return null;
-  if (actorId && salon.ownerId === actorId) return null;
-  if (await alreadyNotified(salon.ownerId, type, event, eventId)) return null;
-
-  return Notification.create({
+  if (!salon || !salon.ownerId) return null;
+  return notifyUser({
     userId: salon.ownerId,
+    actorId,
+    event,
+    eventId,
     title,
     body,
-    type,
-    data: { event, eventId, salonId: salon.id, ...(data || {}) },
+    data: { salonId: salon.id, ...(data || {}) },
   });
 };
 
-module.exports = { NOTIFICATION_EVENTS, notifySalonOwner };
+module.exports = { NOTIFICATION_EVENTS, notifySalonOwner, notifyUser };
