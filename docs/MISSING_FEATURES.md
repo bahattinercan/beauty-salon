@@ -21,10 +21,9 @@ Aşağıdaki tablo **gerçek** durumu gösteriyor. Kanıt sütunu, doğrulamanı
 **2026-10-23:** test sayıları yeniden ölçüldü — API 291 (`cd apps/api && npm test`),
 customer_app 271, salon_app 84; listede SA-002 (paralelleştirme) dışındaki maddeler ✅.
 
-**Gerçek durum notu (2026-10-26):** Aşağıdaki 50 maddenin 49'u kapandı, ama depo "eksik yok" değil —
-`docs/api/11-known-issues.md` içinde **31 açık teknik borç kaydı** ve `README.md`'de **7 bilinen sınır**
-(migration, admin test, Swagger, sharp, disk upload vb.) duruyor. SA-002 (dashboard fetch'lerinin
-paralelleştirilmesi) yapılmadı olarak işaretlendi.
+**Gerçek durum notu (güncellendi):** Aşağıdaki 50 maddenin tamamı kapandı, ancak depo yine de sıfır kısıtsız değil —
+`docs/api/11-known-issues.md` içinde **0 açık teknik borç kaydı** kaldı (tüm kayıtlar kapatıldı), `README.md`'de ise
+bilinen sınırlar (migration, disk upload, ödeme/abonelik vb.) duruyor.
 
 **Yeniden ölçüm (2026-11-02):** SA-002 ✅ — yukarıdaki "yapılmadı" işareti 2026-10-26 kaydıydı, güncel kod öyle değil:
 `apps/salon_app/lib/features/dashboard/data/dashboard_provider.dart:115-120` tek HTTP isteği atıyor (`from` → bugün),

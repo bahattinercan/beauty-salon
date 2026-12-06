@@ -249,7 +249,7 @@ User 1──N Notification
 | POST | `/auth/login` | public | Giriş (email, password) → accessToken + refreshToken |
 | POST | `/auth/refresh` | public | Token yenileme (refreshToken) |
 | POST | `/auth/logout` | required | Logout (refreshToken silinir) |
-| POST | `/auth/change-password` | required | Şifre değiştirme (currentPassword, newPassword) |
+| POST | `/auth/change-password` | required | Şifre değiştirme (currentPassword, newPassword min 8) |
 | POST | `/auth/forgot-password` | public | Şifre sıfırlama OTP gönder (email) |
 | POST | `/auth/reset-password` | public | Şifre sıfırlama (email, token, newPassword) |
 
@@ -281,20 +281,20 @@ User 1──N Notification
 | Method | Path | Auth | Açıklama |
 |--------|------|----------|
 | GET | `/salons/:salonId/staff` | public | Salon çalışanları listesi |
-| POST | `/salons/:salonId/staff` | SALON_OWNER | Çalışan ekle (fullName, title, bio, serviceIds) |
-| PATCH | `/staff/:id` | SALON_OWNER | Çalışan güncelle |
+| POST | `/salons/:salonId/staff` | SALON_OWNER, ADMIN | Çalışan ekle (fullName, title, bio, serviceIds; gövde doğrulamalı → 400) |
+| PATCH | `/staff/:id` | SALON_OWNER, ADMIN | Çalışan güncelle (gövde doğrulamalı → 400) |
 | DELETE | `/staff/:id` | SALON_OWNER | Soft delete |
 
 ### Services
 | Method | Path | Auth | Açıklama |
 |--------|------|----------|
-| GET | `/categories` | public | Hizmet kategorileri (sortOrder ASC) |
+| GET | `/categories` | public | Hizmet kategorileri (sortOrder ASC; opsiyonel `?isActive=true\|false` filtresi) |
 | POST | `/categories` | ADMIN | Kategori oluştur |
 | PATCH | `/categories/:id` | ADMIN | Kategori güncelle |
-| DELETE | `/categories/:id` | ADMIN | Kategori sil |
+| DELETE | `/categories/:id` | ADMIN | Kategori pasifleştir (transaction içinde `isActive: false`; yoksa 404) |
 | GET | `/salons/:salonId/services` | public | Salon hizmetleri (kategori gruplu) |
-| POST | `/salons/:salonId/services` | SALON_OWNER | Hizmet ekle |
-| PATCH | `/services/:id` | SALON_OWNER | Hizmet güncelle |
+| POST | `/salons/:salonId/services` | SALON_OWNER, ADMIN | Hizmet ekle (gövde doğrulamalı → 400) |
+| PATCH | `/services/:id` | SALON_OWNER, ADMIN | Hizmet güncelle (gövde doğrulamalı → 400) |
 | DELETE | `/services/:id` | SALON_OWNER | Soft delete |
 
 ### Appointments
@@ -385,6 +385,7 @@ User 1──N Notification
 
 ### Validation Kuralları
 - **Register**: email (valid), password (min 8, uppercase+lowercase+digit), fullName (2-100), phone (E.164), role (CUSTOMER/SALON_OWNER)
+- **Change Password**: currentPassword (required), newPassword (min 8)
 - **Create Salon**: name (2-100), phone (E.164), email (optional), address (min 5), lat (-90~90), lng (-180~180), city, district, workingHours (object)
 - **Nearby**: lat, lng, radius (0.1-100km)
 - **Appointment**: UUID format, date (YYYY-MM-DD), time (HH:MM), note (max 500)

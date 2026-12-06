@@ -4,30 +4,20 @@
 
 | # | Sorun | Etki |
 |---|---|---|
-| 2 | `GET /reviews/salon/:salonId` public + sahiplik kontrolü yok | Yorumlar zaten public; ancak `is_visible=false` yorumlar da bu endpoint'te görünmez — tutarlı. Asıl risk: salon istatistiklerinin başka sahipler tarafından okunabilmesi |
-| 6 | Staff/service sahipliğinde ADMIN yetkili değil | Admin, salon içeriğini düzeltemez (tasarım kararı ama tutarsız) |
+| — | Açık kayıt yok | — |
 
 ## Doğruluk / davranış
 
 | # | Sorun | Etki |
 |---|---|---|
-| 11 | `change-password` min 6, `register` min 8 | Tutarlılık |
-| 12 | `DELETE /categories/:id` hard delete, diğerleri soft delete | Davranış tutarsızlığı |
-| 13 | `Setting` ayarları hiçbir davranışı etkilemez | Panelde gösterilir, kod okumaz |
-| 15 | `monthlyAppointments` ay adı verir, yıl yoktur | Yıl sonu sınırında karışık grafik |
-| 16 | `toJSON()` aynı alanı iki kez basar (`salonId` + `salon_id`) | İstemci kafa karışıklığı |
-| 17 | Notification üreten kod yok | Bildirim sistemi salt okunur |
-| 18 | `POST /salons/:id/staff`, `/services`, `/products` body doğrulanmaz | Model seviyesindeki zorunluluklar dışında hiçbir kontrol yok |
+| — | Açık kayıt yok | — |
 
 ## Altyapı
 
 | # | Sorun | Etki |
 |---|---|---|
-| 22 | `sharp`, `swagger-jsdoc`, `swagger-ui-express` kullanılmıyor; `pg`/`pg-hstore` **runtime sürücüsüdür** (Postgres, aktif); `sqlite3` yalnız `DB_DIALECT=sqlite` geri dönüşünde; `cookie-parser` **aktiftir** (`src/app.js:8`, `src/app.js:83`) | Kısmen ölü bağımlılık |
 | 25 | **Kapatıldı (DB-001 P1):** `ensureColumns()`, `dropBackupTables()`, `sync()` çağrıları kaldırıldı | Şema yalnız migration'lardan; eksik migration `seed`/`test`'te açık hata verir (sessiz onarım yok) |
-| 27 | `UPLOAD_DEST` cwd'e göre çözülür | Farklı çalışma diziminde farklı `uploads/` klasörüne yazılır |
 | 28 | **Kapatıldı (DB-001 P2):** migration ↔ model uyuşmazlığı yeni migration'larla giderildi (`…14` settings tablosu, `…15` 11 kolon, `…16` salon JSON→TEXT, `…17` staff_services timestamps) | Postgres şeması modelle hizalı; drift `information_schema` ile doğrulandı |
-| 33 | `src/app.js` statik `/uploads` route'u ile upload middleware'i `UPLOAD_DEST`'u iki ayrı yerde okuyor | İkisi de cwd'ye göre çözülüyor ve davranış tutarlı, ama tek kaynak olmalı → küçük teknik borç |
 
 ## Kapatılanlar (2026-10-23)
 
@@ -242,6 +232,105 @@
 
 **Neden tablodan çıkarıldı:** Kayıt zaten **"Kapatıldı (DB-001 P1–P3)"** olarak işaretliydi ama açık kayıt tablosunda duruyordu; açık kayıt sayısını şişiriyordu. Hüküm: kapalı (tarih: DB-001 P1–P3 kapanışı, kayıt temizliği 2026-11-02).
 
+## Kapatılanlar (2026-12-04)
+
+### #2 · `GET /reviews/salon/:salonId` public ve sahiplik kontrolü yoktu — kapatıldı
+
+**Sorun:** Endpoint public olduğu için gizli yorumların veya yalnızca salon sahibine açık istatistiklerin sızıp sızmadığı belirsizdi.
+
+**Çözüm:** Kod değişikliği gerekmedi; mevcut sorgu zaten yalnızca görünür yorumları döndürüyor. `apps/api/src/controllers/review.controller.js:98` `isVisible: true` filtresi uygular ve `apps/api/src/controllers/review.controller.js:114-115` üzerindeki yanıtsız yorum (`unanswered`) sayacı da aynı `isVisible: true` filtresini kullanır; böylece gizli yorumlar ve sahip-özel toplamlar dışarı açılmaz.
+
+**Kanıt:** `apps/api/tests/review.test.js` → `should only return visible reviews`
+
+### #6 · Staff/service/product sahipliğinde ADMIN yetkili değildi — kapatıldı
+
+**Sorun:** `SALON_OWNER` kendi salonunda işlem yapabilirken `ADMIN` başka bir sahibin salonuna ait personel, hizmet ve ürün yazma işlemlerinde yetkili değildi; sistem genelinde admin içeriği düzeltemiyordu.
+
+**Çözüm:** `apps/api/src/controllers/staff.controller.js`, `apps/api/src/controllers/service.controller.js` ve `apps/api/src/controllers/product.controller.js` ile `apps/api/src/routes/salon.routes.js`, `apps/api/src/routes/staff.routes.js`, `apps/api/src/routes/service.routes.js` ve `apps/api/src/routes/product.routes.js` güncellendi: `ADMIN` artık başka bir sahibin salonunda personel, hizmet ve ürün oluşturup güncelleyebilir/silebilir; `SALON_OWNER` ise yalnızca kendi salonuyla sınırlı kalır ve olmayan salon için **404** döner.
+
+**Kanıt:**
+- `apps/api/tests/staff.test.js` → `allows ADMIN to write staff to another owner salon and keeps owner isolation (#6)`
+- `apps/api/tests/service-staff.test.js` → `allows ADMIN to create service for another owner salon (#6)`
+- `apps/api/tests/product.test.js` → `allows ADMIN to create a product for another owner salon (#6)` ve `allows ADMIN to update another owner salon product (#6)`
+
+### #11 · `change-password` minimum uzunluk 6, `register` 8 idi — kapatıldı
+
+**Sorun:** Şifre değiştirme ucunda minimum şifre uzunluğu controller içinde satır içi `newPassword.length < 6` olarak denetleniyordu; `register` ise en az 8 karakter bekliyordu.
+
+**Çözüm:** `apps/api/src/validators/auth.validator.js:29-34` içine `changePasswordValidator` (minimum 8 karakter, alan adını içeren Türkçe hata mesajları) eklendi ve `apps/api/src/routes/auth.routes.js:11` üzerinde `validate` middleware'i ile bağlandı. `apps/api/src/controllers/auth.controller.js` içindeki satır içi `newPassword.length < 6` dalı kaldırılarak tek doğrulama kaynağı sağlandı; `register` kendi daha sıkı karakter sınıfı kuralını korur.
+
+**Kanıt:** `apps/api/tests/auth.test.js` → `should return 400 for a 7-character new password and accept an 8-character one (#11)`
+
+### #12 · `DELETE /categories/:id` hard delete yapıyordu — kapatıldı
+
+**Sorun:** Sistemdeki diğer varlıklar soft delete (`isActive: false`) kullanırken `DELETE /categories/:id` doğrudan `destroy()` ile kalıcı silme yapıyordu.
+
+**Çözüm:** `apps/api/src/controllers/category.controller.js:130-150` (`deleteCategory`) artık `destroy()` yerine `sequelize.transaction` içinde `isActive: false` güncellemesi yapar; olmayan kategori için **404**, aynı **200** yanıt biçimi ve idempotent tekrar silme davranışı korunur. `apps/api/src/controllers/category.controller.js:7-39` (`getCategories`) isteğe bağlı `?isActive=true|false` filtresi kazandı; varsayılan listeleme değişmedi.
+
+**Kanıt:** `apps/api/tests/category.test.js` →
+- `should soft-delete (deactivate) a category as admin (#12)`
+- `should exclude deactivated category from active listing while keeping service references intact (#12)`
+
+### #15 · `monthlyAppointments` ay adında yıl bilgisi yoktu — kapatıldı
+
+**Sorun:** Admin dashboard aylık randevu etiketleri yalnızca ay adı (`Oca`, `Şub`, …) döndürüyordu; yıl sonu sınırında farklı yıllara ait aynı aylar ayırt edilemiyordu.
+
+**Çözüm:** `apps/api/src/controllers/admin.controller.js:42-49` (`formatMonthlyLabel`) artık `<Ay> <YYYY>` biçiminde (ör. `Ara 2025`, `Oca 2026`) etiket üretir. Yanıt alan adları ve tipleri (`name` string, `appointments` number) değişmedi; `apps/admin_panel/src/app/page.tsx:171-173` `monthlyAppointments` dizisini doğrudan Recharts `XAxis dataKey="name"` ile tükettiği için panel tarafında değişiklik gerekmedi.
+
+**Kanıt:** `apps/api/tests/admin.test.js` → `aylık randevu etiketleri yıl bilgisini içerir ve yıl sınırında ayırt edilebilir (#15)`
+
+### #16 · `toJSON()` aynı kolonu iki kez basıyordu (`salonId` + `salon_id`) — kapatıldı
+
+**Sorun:** `apps/api/src/config/database.js:63` üzerindeki global `underscored: true` ayarı nedeniyle Sequelize serileştirme sırasında ilişki yabancı anahtarlarını hem camelCase (`salonId`) hem snake_case (`salon_id`) olarak iki kez basıyordu.
+
+**Çözüm:** `apps/api/src/models/index.js:88-129` içinde tüm modellerin `toJSON` çıktısını saran merkezi bir yardımcı eklendi; yalnızca aynı nesnede camelCase karşılığı bulunan snake_case anahtarlar ayıklanır. `User.toSafeJSON`, zaman damgaları ve iç içe ilişkiler korunur; kolon yeniden adlandırması veya şema değişikliği yapılmadı.
+
+**Kanıt:** `apps/api/tests/salon.test.js` → `should serialize salon and nested associations with camelCase keys only (salonId, no salon_id)`
+
+### #18 · `POST /salons/:id/staff|services|products` gövdeleri doğrulanmıyordu — kapatıldı
+
+**Sorun:** Personel, hizmet ve ürün oluşturma/güncelleme uçlarında model seviyesi zorunluluklar dışında istek gövdesi doğrulaması yoktu; geçersiz alanlar controller veya veritabanı katmanına düşüyordu.
+
+**Çözüm:** `apps/api/src/validators/staff.validator.js`, `apps/api/src/validators/service.validator.js` ve `apps/api/src/validators/product.validator.js` dosyalarında create/update `express-validator` zincirleri tanımlandı ve `salon.routes.js`, `staff.routes.js`, `service.routes.js`, `product.routes.js` içinde `validate` ile bağlandı; geçersiz gövdelerde alan adını içeren Türkçe mesajla **400** döner. Yinelenen `/services/salons/:salonId/services` mount'u belgelenmiş herkese açık bir yol olduğu için (`docs/api/05-endpoints.md:160`, `docs/BACKEND-API.md:463`) bilerek korundu ve aynı doğrulama ile `ADMIN` yetkilendirmesi o yola da uygulandı.
+
+**Kanıt:**
+- `apps/api/tests/staff.test.js` → `rejects invalid staff create and update bodies with field messages (#18)`
+- `apps/api/tests/service-staff.test.js` → `rejects invalid service create bodies with a field message (#18)`, `rejects invalid service update bodies with a field message (#18)` ve `validates the documented service router path too (#18)`
+- `apps/api/tests/product.test.js` → `rejects invalid product create bodies with a field message (#18)` ve `rejects invalid product update bodies with a field message (#18)`
+
+### #22 · `sharp`, `swagger-jsdoc`, `swagger-ui-express` kullanılmıyordu — kapatıldı
+
+**Sorun:** `apps/api/package.json` içinde hiç kullanılmayan `sharp`, `swagger-jsdoc` ve `swagger-ui-express` bağımlılıkları duruyordu.
+
+**Çözüm:** Üç paket de `npm uninstall` ile `apps/api/package.json` dosyasından kaldırıldı (25 paket düşürüldü, `package-lock.json` güncellendi). Runtime'da aktif olan `pg`, `pg-hstore`, `sqlite3`, `cookie-parser` ve `multer` korundu.
+
+**Kanıt:** `apps/api/package.json:23-41` (`sharp`, `swagger-jsdoc`, `swagger-ui-express` yok; `npm ls sharp swagger-jsdoc swagger-ui-express` eksik raporlar).
+
+### #27 · `UPLOAD_DEST` süreç çalışma dizinine (`cwd`) göre çözülüyordu — kapatıldı
+
+**Sorun:** `UPLOAD_DEST` göreli yolu `process.cwd()` üzerinden çözüldüğü için API farklı bir çalışma dizininden başlatıldığında dosyalar farklı `uploads/` klasörlerine yazılıyordu.
+
+**Çözüm:** Yeni `apps/api/src/config/paths.js:4-6` `UPLOAD_DEST` yolunu `__dirname` üzerinden `apps/api` paket köküne göre çözer; URL öneki `/uploads` olarak kalır ve `apps/api/src/middlewares/upload.js:74` `UPLOAD_DEST`'i dışa aktarmayı sürdürür.
+
+**Kanıt:** `apps/api/tests/upload.test.js` → `should upload and serve files independently of the process cwd`
+
+### #33 · `UPLOAD_DEST` iki ayrı yerde okunuyordu — kapatıldı
+
+**Sorun:** Statik `/uploads` route'u (`apps/api/src/app.js`) ile upload middleware'i (`apps/api/src/middlewares/upload.js`) `UPLOAD_DEST` değerini iki ayrı yerde okuyup çözüyordu.
+
+**Çözüm:** `apps/api/src/config/paths.js` tek kaynak haline getirildi; `apps/api/src/app.js:12`, `apps/api/src/middlewares/upload.js:4` ve `apps/api/src/seeders/seed.js:15` aynı `UPLOAD_DEST` sabitini tüketir.
+
+**Kanıt:** `apps/api/tests/upload.test.js` → `should upload and serve files independently of the process cwd`
+
+### Kapsam dışı bırakılanlar
+
+- **#13 · `Setting` ayarları hiçbir davranışı etkilemez**
+  - **Karar:** Bu kapanışın kapsamı dışında bırakıldı.
+  - **Gerekçe:** Ayarları davranışa bağlamak bir hata düzeltmesi değil, kendi tasarım çalışmasını gerektiren ayrı bir ürün özelliğidir; hangi anahtarların hangi davranışı değiştireceğine dair bir özellik planı yapılana kadar tablo admin tarafından görüntülenebilir yapılandırma yüzeyi olarak kalır.
+- **#17 · Notification üreten kod yok**
+  - **Karar:** Bu kapanışın kapsamı dışında bırakıldı.
+  - **Gerekçe:** Bildirim üreticisi kendi tetikleme matrisini (hangi olaylar, hangi alıcılar, hangi kanallar) ve teslimat kararını gerektiren ayrı bir özelliktir; mevcut salt okunur uçlar bir hata değildir.
+
 ## Bayat kayıtlar (2026-11-02)
 
 ### #29 · `staff_services` composite PK yok → duplicate join kaydı engellenmez — bayat (SQLite dönemi hata sınıfı)
@@ -253,4 +342,4 @@
 - `apps/api/src/models/StaffService.js:4-21` → aynı tanım (`staffId` / `serviceId` `primaryKey: true`, `timestamps: false`).
 - Bu hata sınıfı **SQLite**'a özgüydü: SQLite'ta "her kolon ayrı PK" yorumu tek tek unique üretiyordu; aynı desen `20240101000012-fix-favorites-primary-key.js:5-11` yorumunda birebir tarif edilmiş. Runtime Postgres olduğu için sınıf ortadan kalktı.
 
-**Kalan risk notu (kapatılmadı, ayrı iş):** `apps/api/src/controllers/staff.controller.js:36` ve `:66` `StaffService.bulkCreate(records)` çağrılarında `ignoreDuplicates` (ya da `upsert`) kullanmıyor. Aynı bağ iki kez gönderilirse çift kayıt **sessizce** oluşmaz; Postgres unique ihlali fırlar ve istek 500 döner. Yani veri bozulması yok, ama uç **idempotent değil** — istenirse `ignoreDuplicates: true` ile düzeltilir.
+**İdempotency notu (kapatıldı, 2026-12-04):** `apps/api/src/controllers/staff.controller.js:60` ve `:90` üzerindeki `StaffService.bulkCreate(records, { ignoreDuplicates: true })` çağrıları artık tekrarlanan `(staff, service)` bağlarını idempotent biçimde yok sayar; gerçek yabancı anahtar ihlalleri ise yükseltilmeye devam eder. Kanıt: `apps/api/tests/staff.test.js` → `keeps repeated staff service links idempotent`.

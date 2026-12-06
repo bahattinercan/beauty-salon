@@ -144,22 +144,21 @@ one request per day.
 
 I am not hiding these; this is what the repo actually looks like today:
 
-- **Migrations exist, but the runtime does not run them.** `.sequelizerc` points at
-  `src/config/sequelize-config.js` (dialect **postgres**) and `src/database/migrations/` holds 12 migration
-  files; the `npm run migrate`, `migrate:status` and `migrate:undo` scripts are defined. Startup still does
-  not run migrations: the schema is kept in line by `sequelize.sync()` + `ensureColumns()`, and the SQLite
-  database has no `SequelizeMeta` table (`src/test-database.sqlite` checked) — the migrations have never
-  been applied and do not match the model definitions exactly. Reversible schema changes require moving the
-  runtime to migrations
-  (details: [docs/api/09-seed-and-migrations.md](docs/api/09-seed-and-migrations.md)).
-- **The Swagger packages are not wired up.** `swagger-jsdoc` and `swagger-ui-express` exist as
-  dependencies but are not mounted anywhere under `src/`. Today's API documentation is the Markdown
-  files under `docs/api/` — either wire up Swagger or drop the dependencies.
-- **Uploads are written to local disk.** Horizontal scaling or multi-instance deployment requires
-  moving them to shared object storage.
-- **The `sharp` dependency is unused.** Files are written to disk as-is by Multer; there is no resizing
-  or format conversion. `sharp` is listed in `package.json` but never required under `src/` — either add
-  image processing or drop the dependency.
+- **Migrations are not run automatically on startup.** `.sequelizerc` points at
+  `src/config/sequelize-config.js` (dialect **postgres**) and `src/database/migrations/` holds 19
+  migration files; the schema is managed solely through migrations (`SequelizeMeta`) — `sync()`,
+  `ensureColumns()` and `dropBackupTables()` have been removed. Operators must run `npm run migrate`
+  manually before starting or seeding (`npm run seed` checks `SequelizeMeta` and stops if migrations
+  are pending; `migrate:status` and `migrate:undo` are also defined; details:
+  [docs/api/09-seed-and-migrations.md](docs/api/09-seed-and-migrations.md)).
+- **No Swagger / OpenAPI UI.** The API is documented in Markdown only under `docs/api/`; no
+  Swagger package is installed.
+- **Uploads are written to local disk.** The upload destination is resolved once from the `apps/api`
+  package root (`UPLOAD_DEST`, default `./uploads`) instead of the process working directory, and
+  horizontal scaling or multi-instance deployment still requires moving uploads to shared object storage.
+- **No image resizing or format conversion.** Uploaded files are stored as-is by Multer; no
+  image-processing dependency (`sharp` was removed from `apps/api/package.json`, see
+  [docs/BACKEND-API.md](docs/BACKEND-API.md)) is installed.
 - **No payments or subscriptions.** Platform administration exists, billing does not.
 - **SMS/e-mail providers are external services.** Without credentials, SMS is logged to the console
   (development).

@@ -383,7 +383,7 @@ Base: `http://localhost:3000/api/v1`
 | POST | `/auth/login` | public (10/60sn) | Giriş → user + tokenlar |
 | POST | `/auth/refresh` | public (60/60sn) | Refresh token ile yeni çift |
 | POST | `/auth/logout` | required | `refresh_token = null` |
-| POST | `/auth/change-password` | required | currentPassword + newPassword (min 6) → e-posta bildirimi |
+| POST | `/auth/change-password` | required | currentPassword + newPassword (min 8, `changePasswordValidator` → 400 alan mesajı) → e-posta bildirimi |
 | POST | `/auth/forgot-password` | public | 6 haneli OTP e-posta (10 dk) |
 | POST | `/auth/reset-password` | public | email + token + newPassword (min 6) |
 
@@ -430,11 +430,11 @@ Base: `http://localhost:3000/api/v1`
 | POST | `/salons/:id/request-phone-change` | SALON_OWNER | OTP iste (`verifyVia`: `sms`\|`email`) |
 | POST | `/salons/:id/confirm-phone-change` | SALON_OWNER | OTP doğrula |
 | GET | `/salons/:salonId/staff` | public | Aktif çalışanlar (+hizmetleri) |
-| POST | `/salons/:salonId/staff` | SALON_OWNER | Çalışan ekle (+`serviceIds`) |
+| POST | `/salons/:salonId/staff` | SALON_OWNER (sahiplik) \| ADMIN | Çalışan ekle (+`serviceIds`; `createStaffValidator` → 400 alan mesajı) |
 | GET | `/salons/:salonId/services` | public | Aktif hizmetler (kategori `sortOrder` sırası) |
-| POST | `/salons/:salonId/services` | SALON_OWNER | Hizmet ekle |
+| POST | `/salons/:salonId/services` | SALON_OWNER (sahiplik) \| ADMIN | Hizmet ekle (`createServiceValidator` → 400 alan mesajı) |
 | GET | `/salons/:salonId/products` | public | Aktif ürünler |
-| POST | `/salons/:salonId/products` | SALON_OWNER | Ürün ekle |
+| POST | `/salons/:salonId/products` | SALON_OWNER (sahiplik) \| ADMIN | Ürün ekle (`createProductValidator` → 400 alan mesajı) |
 
 **`GET /salons` query:** `page`, `limit` (max 100), `search` (name/address/city LIKE), `city`, `district`, `minRating` (≥), `priceRange` (1–3), `verified=true|false`, `categoryId` (INNER JOIN → o kategori hizmeti olan salonlar), `sortBy` = `rating` \| `newest` (default `createdAt DESC`).
 
@@ -450,7 +450,7 @@ Base: `http://localhost:3000/api/v1`
 
 | Method | Path | Auth | Açıklama |
 |---|---|---|---|
-| PATCH | `/staff/:id` | SALON_OWNER | Güncelle; `serviceIds` verilirse join tablosu **önce silinip** yeniden yazılır |
+| PATCH | `/staff/:id` | SALON_OWNER (sahiplik) \| ADMIN | Güncelle (`updateStaffValidator` → 400 alan mesajı); `serviceIds` verilirse join tablosu **önce silinip** yeniden yazılır |
 | DELETE | `/staff/:id` | SALON_OWNER | Soft delete |
 
 ### 10.6 Services
@@ -458,18 +458,18 @@ Base: `http://localhost:3000/api/v1`
 | Method | Path | Auth | Açıklama |
 |---|---|---|---|
 | GET | `/services/:id` | public | Hizmet detayı (+kategori) |
-| PATCH | `/services/:id` | SALON_OWNER | Güncelle |
+| PATCH | `/services/:id` | SALON_OWNER (sahiplik) \| ADMIN | Güncelle (`updateServiceValidator` → 400 alan mesajı) |
 | DELETE | `/services/:id` | SALON_OWNER | Soft delete |
-| GET/POST | `/services/salons/:salonId/services` | public / SALON_OWNER | `service.routes`'taki ikinci mount (aynı controller) |
+| GET/POST | `/services/salons/:salonId/services` | public / SALON_OWNER (sahiplik) \| ADMIN | `service.routes`'taki ikinci mount (yayınlanan yol; aynı controller, `SALON_OWNER \| ADMIN` yetkisi ve gövde doğrulaması) |
 
 ### 10.7 Categories
 
 | Method | Path | Auth | Açıklama |
 |---|---|---|---|
-| GET | `/categories` | public | `sortOrder ASC` |
+| GET | `/categories` | public | `sortOrder ASC`; opsiyonel `?isActive=true\|false` filtresi |
 | POST | `/categories` | ADMIN | `name`, `iconName` zorunlu, `sortOrder` default 0 → 409 duplicate |
 | PATCH | `/categories/:id` | ADMIN | Kısmi güncelleme, çakışan ad → 409 |
-| DELETE | `/categories/:id` | ADMIN | **Hard delete** (`destroy()`) |
+| DELETE | `/categories/:id` | ADMIN | Transaction içinde pasifleştirme (`isActive: false`); yoksa 404, aynı yanıt biçimi, tekrarlar zararsız |
 
 ### 10.8 Appointments
 
@@ -560,10 +560,10 @@ Tüm route'lar `router.use(authenticate)` ile korunur; sorgular `user_id` ile s�
 |---|---|---|---|
 | GET | `/salons/:salonId/products` | public | `search` (LIKE), `category`, `sortBy=price` (yoksa `createdAt DESC`) |
 | GET | `/products/:id` | public | Detay |
-| PATCH | `/products/:id` | SALON_OWNER (salon sahipliği) | Güncelle |
+| PATCH | `/products/:id` | SALON_OWNER (salon sahipliği) \| ADMIN | Güncelle (`updateProductValidator` → 400 alan mesajı) |
 | DELETE | `/products/:id` | SALON_OWNER | Soft delete |
 
-> `PATCH /products/:id` `updateProductValidator` kullanır. `createProductValidator` / `queryProductValidator` **kaldırıldı** (2026-11-02, commit `51076e9`) — hiçbir route'a bağlı değillerdi; `POST /salons/:salonId/products` body'si doğrulanmadan kabul edilir.
+> `POST /salons/:salonId/products` `createProductValidator`, `PATCH /products/:id` `updateProductValidator` kullanır (ikisi de 400 alan mesajı döner). Kullanılmayan `queryProductValidator` kaldırılmış durumdadır.
 
 ### 10.13 Upload
 
@@ -607,15 +607,17 @@ Bu ayarlar API davranışını **etkilemez** — yalnız depolanır ve admin pan
 
 | Dosya | Kullanım |
 |---|---|
-| `auth.validator.js` | `registerValidator` (email, password min8 + büyük/küçük/rakam, fullName 2–100, phone E.164, role CUSTOMER/SALON_OWNER), `loginValidator` |
+| `auth.validator.js` | `registerValidator` (email, password min8 + büyük/küçük/rakam, fullName 2–100, phone E.164, role CUSTOMER/SALON_OWNER), `loginValidator`, `changePasswordValidator` (currentPassword zorunlu, newPassword min 8) |
 | `salon.validator.js` | `createSalonValidator` (name 2–100, phone E.164, email?, address min5, lat -90..90, lng -180..180, city, district, description max1000, workingHours object), `querySalonValidator`, `nearbyValidator` (radius 0.1–100) |
+| `staff.validator.js` | `createStaffValidator` (`POST /salons/:salonId/staff`), `updateStaffValidator` (`PATCH /staff/:id`) |
+| `service.validator.js` | `createServiceValidator` (`POST /salons/:salonId/services` ve `POST /services/salons/:salonId/services`), `updateServiceValidator` (`PATCH /services/:id`) |
 | `appointment.validator.js` | `createAppointmentValidator` (3 UUID, date `YYYY-MM-DD`, startTime `HH:MM`, note max500), `availableSlotsValidator` |
 | `review.validator.js` | `createReviewValidator` (appointmentId UUID, rating 1–5, comment max1000, images array max4), `replyValidator` (1–500) |
-| `product.validator.js` | yalnız `updateProductValidator` — `PATCH /products/:id`. `createProductValidator`/`queryProductValidator` **kaldırıldı** (2026-11-02, commit `51076e9`) |
+| `product.validator.js` | `createProductValidator` (`POST /salons/:salonId/products`), `updateProductValidator` (`PATCH /products/:id`). `queryProductValidator` **kaldırıldı** (2026-11-02, commit `51076e9`) |
 
 `validate` middleware'i `validationResult` boş değilse 400 + `errors[]` döner.
 
-> `change-password` / `reset-password` minimumu **6**, register minimumu **8**'dir — tutarsız.
+> `reset-password` minimumu **6**'dır; `change-password` ise `changePasswordValidator` ile `register` gibi **8**'dir.
 > `product.validator.js`'te iki mesajda bozuk karakter var: `0 veya更大 olmalıdır`.
 
 ---
@@ -713,8 +715,8 @@ Altyapı notları:
 | 5 | `workingHours` getter'ı çift-parse toleranslı | Çözüldü — string set edilen değerler de çalışıyor |
 | 6 | Aylık seri dialect'e göre seçilir (`date_trunc` postgres / `strftime` sqlite) | Çözüldü — `/admin/dashboard` her iki dalda 200 |
 | 7 | `twilio` bağımlılığı eksik | SMS akışı Twilio env'i ile 500 |
-| 8 | `sharp` bağımlılığı tanımlı ama hiçbir yerde kullanılmıyor | Ölü bağımlılık |
-| 9 | `swagger-jsdoc` + `swagger-ui-express` tanımlı ama swagger mount edilmemiş | OpenAPI çıktısı yok |
+| 8 | `sharp` bağımlılığı `apps/api/package.json`'dan kaldırıldı | **Çözüldü** — kullanılmayan bağımlılık temizlendi |
+| 9 | `swagger-jsdoc` + `swagger-ui-express` `apps/api/package.json`'dan kaldırıldı | **Çözüldü** — API yalnızca Markdown dosyalarıyla belgeleniyor |
 | 10 | `pg`/`pg-hstore` **runtime sürücüsü** (aktif); `sqlite3` yalnız `DB_DIALECT=sqlite` geri dönüşü | Aktif bağımlılık (P1) |
 | 11 | `cookie-parser` kullanılmıyor, `optionalAuth` kullanılmıyor, `createProductValidator`/`queryProductValidator` kullanılmıyor | Kısmen çözüldü — `optionalAuth` + iki product validator **kaldırıldı** (2026-11-02, commit `51076e9`); `cookie-parser` hâlâ mount edilip okunmuyor |
 | 12 | `UPLOAD_DEST` kullanılıyor ama cwd'e göre çözülür | Farklı çalışma diziminde farklı `uploads/` |
@@ -728,16 +730,16 @@ Altyapı notları:
 | 20 | Settings ayarları hiçbir davranışı etkilemez (`maxLoginAttempts`, `rateLimitingEnabled`, `maintenanceModeEnabled` okunmaz) | Yalnız depolanır/panelde gösterilir |
 | 21 | Review görünürlüğü değişince `ratingAvg` yeniden hesaplanmaz | Puan eski değerinde kalır |
 | 22 | `staff_services` fiili şemada PK yok | **Bayat (2026-11-02 ölçümü)** — composite PK **var**: `apps/api/src/database/migrations/20240101000006-create-staff-services.js:8,16` (`staff_id` + `service_id` ikisi de `primaryKey`) + `apps/api/src/models/StaffService.js:9,15`. Bu hata sınıfı yalnız SQLite'a özgüydü (`20240101000012-fix-favorites-primary-key.js:5-11`); runtime Postgres olduğu için çift kayıt unique ihlaline düşer |
-| 23 | `POST /salons/:id/staff`, `/services`, `/products` body doğrulanmaz | Yalnız model seviyesi zorunluluklar |
+| 23 | `POST /salons/:id/staff`, `/services`, `/products` body doğrulanmaz | **Çözüldü** — `createStaffValidator`, `createServiceValidator`, `createProductValidator` (ve eşleşen `update*Validator`lar) eklendi, 400 alan mesajı döner; `SALON_OWNER \| ADMIN` yetkili |
 | 24 | `querySalonValidator` `sortBy`, `priceRange`, `categoryId`, `verified` doğrulamaz | **Çözüldü (2026-11-02, commit `51076e9`)** — beyaz liste eklendi: `sortBy` ∈ `rating`\|`newest`, `priceRange` int 1–3, `categoryId` UUID, `verified` ∈ `true`\|`false`; geçersiz değer 400 (`apps/api/src/validators/salon.validator.js:26-37`) |
 | 25 | `GET /` endpoint listesi eksik (`/staff`, `/upload`, `/admin`) | **Çözüldü (2026-11-02, commit `51076e9`)** — liste ve mount'lar artık **tek kaynaktan** (`apps/api/src/routes/route-table.js` `ROUTES` tablosu) üretiliyor; 14 prefix: `/auth`, `/users`, `/salons`, `/staff`, `/services`, `/categories`, `/appointments`, `/reviews`, `/favorites`, `/upload`, `/admin`, `/notifications`, `/products`, `/settings` |
 | 26 | Rate limit testte kapalı, production'ta açık | 429 davranışı test edilmiyor |
 | 17 | Migration'lar ile model tanımları uyuşmuyor (nullable, JSONB, DECIMAL) | Şema tutarsızlığı |
 | 18 | `toJSON()` bazı alanları iki kez basar (`ownerId` + `owner_id`) | İstemci kafa karışıklığı |
 | 19 | Notification üreten kod yok | Bildirim sistemi salt okunur |
-| 20 | `change-password` min 6 vs register min 8 | Tutarlılık |
-| 21 | `DELETE /categories/:id` hard delete, diğerleri soft delete | Davranış tutarsızlığı |
-| 22 | `service.routes` aynı controller'ı iki farklı yola mount ediyor | `/services/salons/:id/services` diye garip yol |
+| 20 | `change-password` min 6 vs register min 8 | **Çözüldü** — `changePasswordValidator` ile min 8 |
+| 21 | `DELETE /categories/:id` hard delete, diğerleri soft delete | **Çözüldü** — transaction içinde `isActive: false` pasifleştirmesi |
+| 22 | `service.routes` aynı controller'ı iki farklı yola mount ediyor | `/services/salons/:salonId/services` yayınlanan yol olarak korunur; kanonik rota ile aynı `SALON_OWNER \| ADMIN` yetkisi ve gövde doğrulamasına sahiptir |
 
 ---
 

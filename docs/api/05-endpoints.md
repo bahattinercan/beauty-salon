@@ -27,7 +27,7 @@ Auth sütunu: `public` = token gerekmez, `required` = herhangi bir giriş yapmı
 | POST | `/auth/login` | public (10/60sn) | Giriş → user + token çifti |
 | POST | `/auth/refresh` | public (60/60sn) | Refresh ile yeni çift |
 | POST | `/auth/logout` | required | `refresh_token = null` |
-| POST | `/auth/change-password` | required | `currentPassword`, `newPassword` (min 6) |
+| POST | `/auth/change-password` | required | `currentPassword`, `newPassword` (min 8, `changePasswordValidator` → 400 alan mesajı) |
 | POST | `/auth/forgot-password` | public | 6 haneli OTP e-posta (10 dk) |
 | POST | `/auth/reset-password` | public | `email`, `token`, `newPassword` (min 6) |
 
@@ -128,8 +128,8 @@ Body'den **silinen** alanlar: `email`, `pendingEmail`, `emailChangeToken`, `emai
 | Method | Path | Auth | Açıklama |
 |---|---|---|---|
 | GET | `/salons/:salonId/staff` | public | Aktif çalışanlar + hizmetleri (+kategori), `fullName ASC` |
-| POST | `/salons/:salonId/staff` | SALON_OWNER | Oluşturma + `serviceIds` ile join kayıtları |
-| PATCH | `/staff/:id` | SALON_OWNER (sahiplik) | Güncelle; `serviceIds` verilirse join **önce silinir**, yeniden yazılır |
+| POST | `/salons/:salonId/staff` | SALON_OWNER (sahiplik) \| ADMIN | Oluşturma + `serviceIds` ile join kayıtları (`createStaffValidator` → 400 alan mesajı) |
+| PATCH | `/staff/:id` | SALON_OWNER (sahiplik) \| ADMIN | Güncelle (`updateStaffValidator` → 400 alan mesajı); `serviceIds` verilirse join **önce silinir**, yeniden yazılır |
 | DELETE | `/staff/:id` | SALON_OWNER (sahiplik) | Soft delete |
 
 Canlı örnek (`GET /salons/:id/staff`):
@@ -152,12 +152,12 @@ Canlı örnek (`GET /salons/:id/staff`):
 | Method | Path | Auth | Açıklama |
 |---|---|---|---|
 | GET | `/salons/:salonId/services` | public | Aktif hizmetler, `category.sortOrder ASC` sonra `name ASC` |
-| POST | `/salons/:salonId/services` | SALON_OWNER | Oluşturma (+kategori) |
+| POST | `/salons/:salonId/services` | SALON_OWNER (sahiplik) \| ADMIN | Oluşturma (+kategori; `createServiceValidator` → 400 alan mesajı) |
 | GET | `/services/:id` | public | Detay (+kategori) |
-| PATCH | `/services/:id` | SALON_OWNER (sahiplik) | Güncelle |
+| PATCH | `/services/:id` | SALON_OWNER (sahiplik) \| ADMIN | Güncelle (`updateServiceValidator` → 400 alan mesajı) |
 | DELETE | `/services/:id` | SALON_OWNER (sahiplik) | Soft delete |
 
-> `service.routes.js` aynı controller'ı ikinci bir yola daha mount eder: `GET/POST /services/salons/:salonId/services`. Bu, `salon.routes` ile çift mount'tur (garip ama çalışır).
+> `service.routes.js` aynı controller'ı ikinci bir yola daha mount eder: `GET/POST /services/salons/:salonId/services`. Bu ikinci mount yayınlanan bir yol olarak korunur ve artık kanonik `/salons/:salonId/services` rotasıyla aynı şekilde (`SALON_OWNER | ADMIN` yetkisi ve gövde doğrulaması ile) çalışır.
 
 ---
 
@@ -165,10 +165,10 @@ Canlı örnek (`GET /salons/:id/staff`):
 
 | Method | Path | Auth | Açıklama |
 |---|---|---|---|
-| GET | `/categories` | public | `sortOrder ASC` + `serviceCount` (COUNT GROUP BY) |
+| GET | `/categories` | public | `sortOrder ASC` + `serviceCount` (`COUNT GROUP BY`); opsiyonel `?isActive=true\|false` filtresi |
 | POST | `/categories` | ADMIN | `name`, `iconName` zorunlu; `sortOrder` default 0 → 201 |
 | PATCH | `/categories/:id` | ADMIN | Kısmi güncelleme; çakışan ad → 409 |
-| DELETE | `/categories/:id` | ADMIN | **Hard delete** (`destroy()`) |
+| DELETE | `/categories/:id` | ADMIN | Transaction içinde pasifleştirme (`isActive: false`); yoksa 404, aynı yanıt biçimi, tekrarlar zararsız |
 
 Canlı örnek:
 
@@ -288,12 +288,12 @@ Tüm route'lar `router.use(authenticate)` ile korunur ve sorgular `user_id` ile 
 | Method | Path | Auth | Açıklama |
 |---|---|---|---|
 | GET | `/salons/:salonId/products` | public | Aktif ürünler; `search` (LIKE), `category`, `sortBy=price` (yoksa `createdAt DESC`) |
-| POST | `/salons/:salonId/products` | SALON_OWNER (sahiplik) | Oluşturma → 201 |
+| POST | `/salons/:salonId/products` | SALON_OWNER (sahiplik) \| ADMIN | Oluşturma → 201 (`createProductValidator` → 400 alan mesajı) |
 | GET | `/products/:id` | public | Detay |
-| PATCH | `/products/:id` | SALON_OWNER (salon sahipliği) | Güncelle (`updateProductValidator` kullanılır) |
+| PATCH | `/products/:id` | SALON_OWNER (salon sahipliği) \| ADMIN | Güncelle (`updateProductValidator` → 400 alan mesajı) |
 | DELETE | `/products/:id` | SALON_OWNER (salon sahipliği) | Soft delete |
 
-> `createProductValidator` ve `queryProductValidator` **kaldırıldı** (2026-11-02, commit `51076e9`) — hiçbir route'a bağlı değillerdi; `POST /salons/:salonId/products` body'si hâlâ doğrulanmadan kabul edilir.
+> `createProductValidator` artık `POST /salons/:salonId/products` rotasında aktiftir (400 alan mesajı döner); kullanılmayan `queryProductValidator` kaldırılmış durumdadır.
 
 ---
 

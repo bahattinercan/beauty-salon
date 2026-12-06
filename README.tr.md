@@ -142,23 +142,23 @@ istek yapar (gün başına N+1 yok)"* testi vardır — panel istatistikleri gü
 
 Bunları saklamıyorum; reponun bugünkü gerçeği:
 
-- **Migration'lar tanımlı ama runtime çalıştırmıyor.** `.sequelizerc` → `src/config/sequelize-config.js`
-  (dialect **postgres**) ve `src/database/migrations/` altında 12 migration dosyası duruyor; `npm run migrate`,
-  `migrate:status`, `migrate:undo` script'leri tanımlı. Buna karşın açılışta migration çalışmıyor: şema
-  `sequelize.sync()` + `ensureColumns()` ile hizalanıyor ve SQLite veritabanında `SequelizeMeta` tablosu
-  yok (`src/test-database.sqlite` kontrol edildi) — yani migration'lar hiç uygulanmamış, model tanımlarıyla
-  birebir uyuşmuyor. Geri alınabilir şema değişikliği için runtime'ın migration'lara geçirilmesi gerekiyor
-  (ayrıntı: [docs/api/09-seed-and-migrations.md](docs/api/09-seed-and-migrations.md)).
-- **Swagger paketleri bağlanmamış.** `swagger-jsdoc` ve `swagger-ui-express` bağımlılık olarak var
-  ama `src/` içinde hiçbir yere mount edilmemiş. Bugünkü API dokümantasyonu `docs/api/` altındaki
-  Markdown dosyaları — ya Swagger bağlanmalı ya bağımlılıklar kaldırılmalı.
-- **Yüklemeler yerel diske yazılıyor.** Yatay ölçekleme veya çok örnekli dağıtım için paylaşımlı
-  nesne depolamaya taşınmalı.
-- **`sharp` bağımlılığı kullanılmıyor.** Dosyalar Multer ile olduğu gibi diske yazılıyor; yeniden
-  boyutlandırma veya format dönüştürme yok. `sharp` `package.json`'da duruyor ama `src/` içinde
-  require edilmiyor — ya görsel işleme eklenmeli ya bağımlılık kaldırılmalı.
+- **Migration'lar açılışta otomatik çalıştırılmıyor.** `.sequelizerc` → `src/config/sequelize-config.js`
+  (dialect **postgres**) ve `src/database/migrations/` altında 19 migration dosyası duruyor; şema
+  yalnızca migration'larla (`SequelizeMeta`) yönetiliyor — `sync()`, `ensureColumns()` ve
+  `dropBackupTables()` kaldırıldı. Operatörlerin başlatma veya seed öncesinde `npm run migrate`
+  komutunu elle çalıştırması gerekir (`npm run seed`, `SequelizeMeta` tablosunu kontrol eder ve
+  bekleyen migration varsa durur; `migrate:status` ve `migrate:undo` da tanımlıdır; ayrıntı:
+  [docs/api/09-seed-and-migrations.md](docs/api/09-seed-and-migrations.md)).
+- **Swagger / OpenAPI arayüzü yok.** API yalnızca `docs/api/` altında Markdown dosyalarıyla
+  belgelenmiştir; kurulu bir Swagger paketi yoktur.
+- **Yüklemeler yerel diske yazılıyor.** Yükleme hedefi süreç çalışma dizini (cwd) yerine `apps/api`
+  paket kökünden bir kez çözülür (`UPLOAD_DEST`, varsayılan `./uploads`); yatay ölçekleme veya çok
+  örnekli dağıtım için yine de paylaşımlı nesne depolamaya taşınması gerekir.
+- **Görsel yeniden boyutlandırma veya format dönüştürme yok.** Yüklenen dosyalar Multer tarafından
+  olduğu gibi saklanır; kurulu bir görsel işleme bağımlılığı yoktur (`sharp`, `apps/api/package.json`'dan
+  kaldırıldı, bkz. [docs/BACKEND-API.md](docs/BACKEND-API.md)).
 - **Ödeme ve abonelik yok.** Platform yönetimi var, tahsilat yok.
-- **SMS/е-posta sağlayıcıları dış servis.** Kimlik bilgisi yoksa SMS konsola loglanır (geliştirme).
+- **SMS/e-posta sağlayıcıları dış servis.** Kimlik bilgisi yoksa SMS konsola loglanır (geliştirme).
 
 ## Dizin yapısı
 

@@ -41,8 +41,8 @@ npm run seed:reset  # FK sırasına göre truncate + seed
 
 ## Migration'lar (`src/database/migrations/`)
 
-17 dosya: `20240101000001-create-users` … `20261102000017-drop-staff-services-timestamps`.
-`20240101000013-add-media-to-service-categories` DB-001'den önce (2026-10-28, AP-009) eklenmişti; `20261102000014…20261102000017` DB-001 P2/P3 ürünüdür (`settings` tablosu, modelde olup migration'da eksik 11 kolon, `salons` JSON→TEXT, `staff_services` timestamp'leri).
+19 dosya: `20240101000001-create-users` … `20261112000019-create-appointment-services`.
+`20240101000013-add-media-to-service-categories` DB-001'den önce (2026-10-28, AP-009) eklenmişti; `20261102000014…20261102000017` DB-001 P2/P3 ürünüdür (`settings` tablosu, modelde olup migration'da eksik 11 kolon, `salons` JSON→TEXT, `staff_services` timestamp'leri). Sonraki iki migration: `20261102000018-add-user-email-change-columns` (`users` tablosuna `pending_email`, `email_change_token`, `email_change_token_expiry` kolonlarını ekleyerek e-posta değişikliğini `password_reset_token`'dan ayırır) ve `20261112000019-create-appointment-services` (çoklu hizmet randevusu için `appointment_services` bağlantı tablosunu kurar, `appointments` tablosuna `total_price` ile `total_duration_minutes` ekler ve mevcut randevuları geriye dönük doldurur).
 
 `.sequelizerc` → `src/config/sequelize-config.js` (dialect **postgres**).
 
@@ -77,7 +77,7 @@ SQLite yalnızca `DB_DIALECT=sqlite` verildiğinde devreye giren **geri dönüş
 
 Bugünkü gerçek (canlı `beauty_salon` üzerinde 2026-11-02 ölçüldü):
 
-- `SequelizeMeta`'da **17 kayıt** var; şema yalnız migration'lardan gelir. `sync()`, `ensureColumns()` ve `dropBackupTables()` kod tabanından kaldırıldı (DB-001 P1/P3, bkz. `src/seeders/reset.js:10`).
+- 2026-11-02 ölçümünde `SequelizeMeta`'da **17 kayıt** vardı (migration dizini o tarihten sonra **19** dosyaya çıktı); şema yalnız migration'lardan gelir. `sync()`, `ensureColumns()` ve `dropBackupTables()` kod tabanından kaldırıldı (DB-001 P1/P3, bkz. `src/seeders/reset.js:10`).
 - Seed şema kurmaz: `assertMigrationsApplied()` uygulanmamış migration varsa net mesajla durur (`npm run migrate`), böylece eksik şema `42703 column does not exist`e dönüşmez.
 - **HÂLÂ GEÇERLİ (açık borç):** `salons.phone` canlı Postgres şemasında nullable, modelde ise `allowNull: false` (`src/models/Salon.js:26-28`). Ölçüm: `information_schema.columns`, 2026-11-02. Bu çelişki DB-001 kapsamında çözülmedi; ayrı bir iş olarak açık.
 
