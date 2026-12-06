@@ -12,6 +12,7 @@ const {
   Review,
 } = require('../models');
 const { sequelize } = require('../config/database');
+const { UPLOAD_DEST } = require('../config/paths');
 
 /*
  * İdempotent seed: her kayıt "var mı, yoksa oluştur" mantığıyla eklenir.
@@ -160,7 +161,7 @@ const SEED_MEDIA_FILES = {
  * yola işaret eder (404 veren kırık URL yazılmaz). Var olan dosya ezilmez.
  */
 const ensureSeedMediaFiles = () => {
-  const seedDir = path.resolve(process.cwd(), process.env.UPLOAD_DEST || './uploads', 'seed');
+  const seedDir = path.join(UPLOAD_DEST, 'seed');
   fs.mkdirSync(seedDir, { recursive: true });
   for (const [filename, content] of Object.entries(SEED_MEDIA_FILES)) {
     const filePath = path.join(seedDir, filename);

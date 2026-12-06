@@ -1,8 +1,7 @@
-const fs = require('fs');
 const multer = require('multer');
 const { v4: uuid } = require('uuid');
 
-const UPLOAD_DEST = process.env.UPLOAD_DEST || './uploads';
+const { UPLOAD_DEST } = require('../config/paths');
 
 // #12 — Depolanan uzantı yalnız doğrulanan MIME tipinden türetilir; istemcinin
 // gönderdiği dosya adı (x.html, x.svg, x.exe …) hiçbir zaman uzantıya sızmaz.
@@ -28,8 +27,6 @@ const ALLOWED_VIDEO_TYPES = Object.keys(VIDEO_EXTENSIONS);
 const MAX_SIZE = parseInt(process.env.MAX_FILE_SIZE, 10) || 5 * 1024 * 1024;
 const MAX_VIDEO_SIZE = parseInt(process.env.MAX_VIDEO_SIZE, 10) || 50 * 1024 * 1024;
 const MAX_FILE_COUNT = 10;
-
-fs.mkdirSync(UPLOAD_DEST, { recursive: true });
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {

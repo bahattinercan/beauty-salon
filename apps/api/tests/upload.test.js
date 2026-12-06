@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const supertest = require('supertest');
 const { expect } = require('chai');
 const jwt = require('jsonwebtoken');
@@ -78,6 +79,26 @@ describe('Upload API', () => {
   });
 
   describe('POST /upload/single', () => {
+    it('should upload and serve files independently of the process cwd', async () => {
+      const originalCwd = process.cwd();
+      let res;
+      try {
+        process.chdir(os.tmpdir());
+        res = await upload('/api/v1/upload/single', [
+          { name: 'file', filename: 'cwd-independent.png', type: 'image/png', data: PNG },
+        ]);
+        expect(res.status).to.equal(200);
+        expect(UPLOAD_DEST).to.equal(path.resolve(__dirname, '../uploads'));
+        expect(fs.existsSync(path.join(UPLOAD_DEST, path.basename(res.body.data.url)))).to.equal(true);
+        const served = await supertest(app).get(res.body.data.url);
+        expect(served.status).to.equal(200);
+        expect(served.body.length).to.equal(PNG.length);
+        track(res.body.data.url);
+      } finally {
+        process.chdir(originalCwd);
+      }
+    });
+
     it('should upload a valid image and return its url', async () => {
       const res = await upload('/api/v1/upload/single', [
         { name: 'file', filename: 'logo.png', type: 'image/png', data: PNG },
