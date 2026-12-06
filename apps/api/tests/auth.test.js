@@ -354,6 +354,37 @@ describe('Auth API', () => {
       expect(res.status).to.equal(400);
     });
 
+    it('should return 400 for a 7-character new password and accept an 8-character one (#11)', async () => {
+      const user = await User.findOne({ where: { email: 'customer2@test.com' } });
+      const token = createToken(user);
+
+      const tooShort = await supertest(app)
+        .post('/api/v1/auth/change-password')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          currentPassword: 'Musteri123!',
+          newPassword: 'Abcdef7',
+        });
+
+      expect(tooShort.status).to.equal(400);
+      expect(tooShort.body.success).to.equal(false);
+      expect(tooShort.body.errors.join(' ')).to.include('newPassword');
+
+      const exactMin = await supertest(app)
+        .post('/api/v1/auth/change-password')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          currentPassword: 'Musteri123!',
+          newPassword: 'Abcdef78',
+        });
+
+      expect(exactMin.status).to.equal(200);
+      expect(exactMin.body.success).to.equal(true);
+
+      // Revert password so subsequent tests use the seeded credential
+      await user.update({ passwordHash: 'Musteri123!' });
+    });
+
     // #13 regresyonu: şifre değişince eski refresh token geçersizleşir.
     it('should revoke the existing refresh token when the password changes', async () => {
       const user = await User.findOne({ where: { email: 'customer2@test.com' } });

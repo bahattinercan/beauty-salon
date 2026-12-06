@@ -831,4 +831,28 @@ describe('Salon API', () => {
       expect(res.body.message).to.include('dolmuş');
     });
   });
+
+  describe('JSON serialization without snake_case duplicates (#16)', () => {
+    it('should serialize salon and nested associations with camelCase keys only (salonId, no salon_id)', async () => {
+      const res = await supertest(app).get(`/api/v1/salons/${salon1.id}`);
+
+      expect(res.status).to.equal(200);
+      expect(res.body.success).to.equal(true);
+      const salon = res.body.data;
+      expect(salon).to.have.property('ownerId');
+      expect(salon).to.not.have.property('owner_id');
+      expect(salon).to.have.property('createdAt');
+      expect(salon).to.not.have.property('created_at');
+
+      expect(salon.services).to.be.an('array').with.length.greaterThan(0);
+      expect(salon.services[0]).to.have.property('salonId');
+      expect(salon.services[0]).to.not.have.property('salon_id');
+      expect(salon.services[0]).to.have.property('categoryId');
+      expect(salon.services[0]).to.not.have.property('category_id');
+
+      expect(salon.staff).to.be.an('array').with.length.greaterThan(0);
+      expect(salon.staff[0]).to.have.property('salonId');
+      expect(salon.staff[0]).to.not.have.property('salon_id');
+    });
+  });
 });

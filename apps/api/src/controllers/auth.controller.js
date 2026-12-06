@@ -151,9 +151,6 @@ const changePassword = async (req, res, next) => {
     if (!currentPassword || !newPassword) {
       return res.status(400).json({ success: false, message: 'Mevcut şifre ve yeni şifre gerekli' });
     }
-    if (newPassword.length < 6) {
-      return res.status(400).json({ success: false, message: 'Yeni şifre en az 6 karakter olmalı' });
-    }
 
     // authenticate middleware passwordHash'ı taşımıyor; güncel kullanıcıyı çek
     const user = await User.findByPk(req.user.id);

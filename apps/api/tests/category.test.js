@@ -269,7 +269,7 @@ describe('Category API', () => {
   });
 
   describe('DELETE /categories/:id', () => {
-    it('should delete a category as admin', async () => {
+    it('should soft-delete (deactivate) a category as admin (#12)', async () => {
       // Create a temporary category to delete
       const temp = await ServiceCategory.create({
         name: 'Silinecek Kategori',
@@ -285,9 +285,64 @@ describe('Category API', () => {
       expect(res.body.success).to.equal(true);
       expect(res.body.data.message).to.include('silindi');
 
-      // Verify it's deleted
+      // Verify it's soft-deleted (isActive: false) rather than hard-deleted
       const deleted = await ServiceCategory.findByPk(temp.id);
-      expect(deleted).to.be.null;
+      expect(deleted).to.not.be.null;
+      expect(deleted.isActive).to.equal(false);
+
+      // Repeat delete should remain harmless (idempotent)
+      const repeatRes = await supertest(app)
+        .delete(`/api/v1/categories/${temp.id}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(repeatRes.status).to.equal(200);
+      expect(repeatRes.body.success).to.equal(true);
+
+      await deleted.destroy();
+    });
+
+    it('should exclude deactivated category from active listing while keeping service references intact (#12)', async () => {
+      const { Service } = require('../src/models');
+      const temp = await ServiceCategory.create({
+        name: 'Hizmetli Pasif Kategori',
+        iconName: 'spa',
+        sortOrder: 998,
+        isActive: true,
+      });
+
+      const service = await Service.create({
+        salonId: data.salons.salon1.id,
+        categoryId: temp.id,
+        name: 'Kategori Bağlı Hizmet',
+        price: 150,
+        durationMinutes: 30,
+      });
+
+      const delRes = await supertest(app)
+        .delete(`/api/v1/categories/${temp.id}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(delRes.status).to.equal(200);
+
+      const activeList = await supertest(app).get('/api/v1/categories?isActive=true');
+      expect(activeList.status).to.equal(200);
+      expect(activeList.body.data.some((c) => c.id === temp.id)).to.equal(false);
+
+      const allList = await supertest(app).get('/api/v1/categories');
+      expect(allList.status).to.equal(200);
+      const found = allList.body.data.find((c) => c.id === temp.id);
+      expect(found).to.exist;
+      expect(found.isActive).to.equal(false);
+
+      // Service lookup still resolves its category without broken reference
+      const servicesRes = await supertest(app).get(`/api/v1/services/salons/${data.salons.salon1.id}/services`);
+      expect(servicesRes.status).to.equal(200);
+      const linkedService = servicesRes.body.data.find((s) => s.id === service.id);
+      expect(linkedService).to.exist;
+      expect(linkedService.category).to.exist;
+      expect(linkedService.category.id).to.equal(temp.id);
+
+      await service.destroy();
+      await temp.destroy();
     });
 
     it('should return 404 for non-existent category', async () => {

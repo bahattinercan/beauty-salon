@@ -26,4 +26,11 @@ const loginValidator = [
     .notEmpty().withMessage('Şifre boş olamaz'),
 ];
 
-module.exports = { registerValidator, loginValidator };
+const changePasswordValidator = [
+  body('currentPassword')
+    .notEmpty().withMessage('Mevcut şifre (currentPassword) boş olamaz'),
+  body('newPassword')
+    .isLength({ min: 8 }).withMessage('Yeni şifre (newPassword) en az 8 karakter olmalıdır'),
+];
+
+module.exports = { registerValidator, loginValidator, changePasswordValidator };

@@ -78,6 +78,77 @@ describe('Admin API', () => {
       expect(data.monthlyAppointments).to.be.an('array');
       expect(data.recentReviews).to.be.an('array');
     });
+
+    it('aylık randevu etiketleri yıl bilgisini içerir ve yıl sınırında ayırt edilebilir (#15)', async () => {
+      const { formatMonthlyLabel } = require('../src/controllers/admin.controller');
+      const { Appointment, User, Salon, Staff, Service } = require('../src/models');
+
+      expect(formatMonthlyLabel('2025-01')).to.equal('Oca 2025');
+      expect(formatMonthlyLabel('2026-01')).to.equal('Oca 2026');
+      expect(formatMonthlyLabel('2025-01')).to.not.equal(formatMonthlyLabel('2026-01'));
+
+      const [customer, salon, staff, service] = await Promise.all([
+        User.findOne({ where: { role: 'CUSTOMER' } }),
+        Salon.findOne(),
+        Staff.findOne(),
+        Service.findOne(),
+      ]);
+
+      const decAppt = await Appointment.create({
+        customerId: customer.id,
+        salonId: salon.id,
+        staffId: staff.id,
+        serviceId: service.id,
+        date: '2025-12-15',
+        startTime: '10:00',
+        endTime: '10:30',
+        status: 'CONFIRMED',
+      });
+      const janAppt = await Appointment.create({
+        customerId: customer.id,
+        salonId: salon.id,
+        staffId: staff.id,
+        serviceId: service.id,
+        date: '2026-01-15',
+        startTime: '11:00',
+        endTime: '11:30',
+        status: 'CONFIRMED',
+      });
+
+      const RealDate = global.Date;
+      const fixedNow = new RealDate('2026-02-15T12:00:00.000Z');
+      global.Date = class extends RealDate {
+        constructor(...args) {
+          if (args.length === 0) return new RealDate(fixedNow.getTime());
+          return new RealDate(...args);
+        }
+        static now() {
+          return fixedNow.getTime();
+        }
+      };
+
+      try {
+        const res = await request
+          .get('/api/v1/admin/dashboard')
+          .set('Authorization', `Bearer ${adminToken}`);
+
+        expect(res.status).to.equal(200);
+        const monthly = res.body.data.monthlyAppointments;
+        expect(monthly).to.be.an('array');
+
+        const labels = monthly.map((m) => m.name);
+        expect(labels).to.include('Ara 2025');
+        expect(labels).to.include('Oca 2026');
+        monthly.forEach((m) => {
+          expect(m.name).to.be.a('string');
+          expect(m.appointments).to.be.a('number');
+        });
+      } finally {
+        global.Date = RealDate;
+        await decAppt.destroy();
+        await janAppt.destroy();
+      }
+    });
   });
 
   describe('GET /admin/salons', () => {

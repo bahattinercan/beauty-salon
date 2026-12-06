@@ -1,3 +1,4 @@
+const { Model } = require('sequelize');
 const User = require('./User');
 const Salon = require('./Salon');
 const Staff = require('./Staff');
@@ -78,7 +79,33 @@ Product.belongsTo(Salon, { foreignKey: 'salon_id', as: 'salon' });
 User.hasMany(Notification, { foreignKey: 'user_id', as: 'notifications' });
 Notification.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 
-module.exports = {
+// ==================== SERIALIZATION (#16) ====================
+// Global underscored: true causes Sequelize to emit both camelCase (salonId)
+// and snake_case (salon_id) keys on association FKs. Strip snake_case keys
+// when their camelCase counterpart exists on the same object.
+const toCamelCase = (str) => str.replace(/_([a-z])/g, (_, ch) => ch.toUpperCase());
+
+const stripSnakeCaseDuplicates = (value) => {
+  if (Array.isArray(value)) {
+    return value.map(stripSnakeCaseDuplicates);
+  }
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    const cleaned = {};
+    for (const [key, val] of Object.entries(value)) {
+      if (key.includes('_')) {
+        const camelKey = toCamelCase(key);
+        if (Object.prototype.hasOwnProperty.call(value, camelKey)) {
+          continue;
+        }
+      }
+      cleaned[key] = stripSnakeCaseDuplicates(val);
+    }
+    return cleaned;
+  }
+  return value;
+};
+
+const models = {
   User,
   Salon,
   Staff,
@@ -93,3 +120,12 @@ module.exports = {
   Notification,
   Setting,
 };
+
+Object.values(models).forEach((model) => {
+  const baseToJSON = model.prototype.toJSON || Model.prototype.toJSON;
+  model.prototype.toJSON = function toJSON() {
+    return stripSnakeCaseDuplicates(baseToJSON.call(this));
+  };
+});
+
+module.exports = models;

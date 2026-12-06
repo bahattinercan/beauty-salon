@@ -6,8 +6,12 @@ const { successResponse } = require('../utils/helpers');
 // GET /categories — Tüm kategorileri getir (sıralı)
 const getCategories = async (req, res, next) => {
   try {
+    const where = {};
+    if (req.query.isActive === 'true') where.isActive = true;
+    else if (req.query.isActive === 'false') where.isActive = false;
+
     const [categories, counts] = await Promise.all([
-      ServiceCategory.findAll({ order: [['sortOrder', 'ASC']] }),
+      ServiceCategory.findAll({ where, order: [['sortOrder', 'ASC']] }),
       Service.findAll({
         attributes: [
           'categoryId',
@@ -122,7 +126,7 @@ const updateCategory = async (req, res, next) => {
   }
 };
 
-// DELETE /categories/:id — Kategori sil (Admin)
+// DELETE /categories/:id — Kategori sil (soft delete, Admin)
 const deleteCategory = async (req, res, next) => {
   try {
     const category = await ServiceCategory.findByPk(req.params.id);
@@ -133,7 +137,12 @@ const deleteCategory = async (req, res, next) => {
       });
     }
 
-    await category.destroy();
+    await sequelize.transaction(async (t) => {
+      if (category.isActive) {
+        await category.update({ isActive: false }, { transaction: t });
+      }
+    });
+
     successResponse(res, { message: 'Kategori başarıyla silindi' });
   } catch (error) {
     next(error);

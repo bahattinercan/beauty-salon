@@ -36,6 +36,18 @@ const REVIEW_SORT_COLUMNS = {
 // Puan dağılımı anahtarları sabit: eksik puanlar 0 olarak döner
 const REVIEW_RATING_KEYS = ['1', '2', '3', '4', '5'];
 
+// Aylık randevu etiketini yıl bilgisiyle biçimlendirir (#15)
+const MONTH_NAMES = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+
+const formatMonthlyLabel = (rawMonth) => {
+  if (typeof rawMonth === 'string' && /^\d{4}-\d{2}/.test(rawMonth)) {
+    const [year, month] = rawMonth.slice(0, 7).split('-').map(Number);
+    return `${MONTH_NAMES[month - 1]} ${year}`;
+  }
+  const d = new Date(rawMonth);
+  return `${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
+
 // GET /admin/dashboard
 const getDashboard = async (req, res, next) => {
   try {
@@ -149,15 +161,11 @@ const getDashboard = async (req, res, next) => {
     const revenueData = revenueStats.length > 0 ? revenueStats[0] : { totalRevenue: 0, completedCount: 0 };
     const totalRevenue = Math.round((parseFloat(revenueData.totalRevenue || 0) || 0) * 100) / 100;
 
-    // Format monthly data
-    const monthlyData = monthlyAppointments.map((item) => {
-      const d = new Date(item.month);
-      const monthNames = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
-      return {
-        name: monthNames[d.getMonth()],
-        appointments: parseInt(item.count, 10),
-      };
-    });
+    // Format monthly data (#15: include year so labels stay distinct across New Year)
+    const monthlyData = monthlyAppointments.map((item) => ({
+      name: formatMonthlyLabel(item.month),
+      appointments: parseInt(item.count, 10),
+    }));
 
     successResponse(res, {
       stats: {
@@ -557,4 +565,5 @@ module.exports = {
   getAllReviews,
   replyToReview,
   deleteReview,
+  formatMonthlyLabel,
 };
