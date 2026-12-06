@@ -10,7 +10,7 @@
 
 | # | Sorun | Etki |
 |---|---|---|
-| — | Açık kayıt yok | — |
+| 17 | Bildirim üretimi kısmi: yalnızca salon sahibi olayları (`appointment.created`, `appointment.cancelled`, `review.created`) in-app yazılıyor (`apps/api/src/utils/notificationEvents.js`) | Müşteri olayları (durum değişikliği, yorum yanıtı, salon/admin iptali), admin olayları ve push/e-posta kanalları yok — kalan kapsam [plan-8](../../plans/backend/plan-8-notification-producer.md) içinde planlandı |
 
 ## Altyapı
 
@@ -327,9 +327,9 @@
 - **#13 · `Setting` ayarları hiçbir davranışı etkilemez**
   - **Karar:** Bu kapanışın kapsamı dışında bırakıldı.
   - **Gerekçe:** Ayarları davranışa bağlamak bir hata düzeltmesi değil, kendi tasarım çalışmasını gerektiren ayrı bir ürün özelliğidir; hangi anahtarların hangi davranışı değiştireceğine dair bir özellik planı yapılana kadar tablo admin tarafından görüntülenebilir yapılandırma yüzeyi olarak kalır.
-- **#17 · Notification üreten kod yok**
-  - **Karar:** Bu kapanışın kapsamı dışında bırakıldı.
-  - **Gerekçe:** Bildirim üreticisi kendi tetikleme matrisini (hangi olaylar, hangi alıcılar, hangi kanallar) ve teslimat kararını gerektiren ayrı bir özelliktir; mevcut salt okunur uçlar bir hata değildir.
+- **#17 · Bildirim üreticisi kısmi (yalnızca salon sahibi in-app olayları mevcut)**
+  - **Karar:** Salon sahibi için `appointment.created`, `appointment.cancelled` ve `review.created` in-app bildirim üretimi `apps/api/src/utils/notificationEvents.js` (`appointment.controller.js:251,563,610`, `review.controller.js:70`) ile çalışmaktadır; kalan üretici işi açık kayıt olarak tutulup [plan-8](../../plans/backend/plan-8-notification-producer.md) içine alındı.
+  - **Gerekçe:** Müşteri ve admin olayları (randevu durum değişiklikleri, yorum yanıtı, salon/admin iptalleri) ile harici teslimat kanalları (e-posta/push) ayrı alıcı ve kanal kararları gerektiren ürün kapsamıdır.
 
 ## Bayat kayıtlar (2026-11-02)
 
