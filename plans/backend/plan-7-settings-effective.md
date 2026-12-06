@@ -1,6 +1,6 @@
-# Plan 7 — `Setting` değerlerinin davranışa bağlanması (#13)
+﻿# Plan 7 — `Setting` değerlerinin davranışa bağlanması (#13)
 
-> **Durum:** PLAN · **Tarih:** 2026-12-06
+> **Durum:** İLK DİLİM UYGULANDI (4 anahtar bağlı, 8 anahtar display-only) · **Tarih:** 2026-12-06 · **Güncelleme:** 2026-12-07
 > **Kapsam:** yalnız `apps/api` (admin panel / Flutter istemcileri kapsam dışı; sözleşme değişirse ayrı karar gerekir).
 > **Doğrulama komutu:** `cd apps/api && bash scripts/db-ready.sh && npm test` (Windows'ta `node --env-file=.env.test` kullanılır) veya `~/.pi/agent/bin/verify.sh apps/api`
 
@@ -46,27 +46,19 @@ Sonuç:
 
 ---
 
-## 2. Açık kararlar
+## 2. Alınan kararlar ve bu fazın kapsamı
 
-Uygulamaya geçilmeden önce aşağıdaki ürün/mimari kararların netleşmesi gerekir:
-
-1. **Sunucu yaptırımı vs. yalnızca görüntüleme (display-only):**
-   - `platformName`, `contactEmail`, `supportPhone`, `language`: yalnızca admin panel / istemci gösterim meta verisi mi kalacak, yoksa sunucu e-posta şablonları veya Hata/Varsayılan dil yanıtları da bunları kullanacak mı?
-2. **Hangi anahtarlar sunucu davranışını değiştirecek:**
-   - `maintenanceModeEnabled`: aktifken hangi uçlar (ör. `/health`, `/auth/login`, `/settings` hariç tümü) `503` dönecek ve `ADMIN` rolü muaf tutulacak mı?
-   - `rateLimitingEnabled` ve `maxLoginAttempts`: mevcut rate limiter / login kilitlenme mantığı DB ayarını mı okuyacak, yoksa env tabanlı yapılandırma öncelikli mi kalacak?
-   - `tokenDuration`: JWT `expiresIn` değerini dinamik olarak belirleyecek mi (ör. dakika cinsinden `'15' | '30' | '60' | '120'`)?
-   - `emailNotificationsEnabled`, `newSalonNotificationsEnabled`, `newReviewNotificationsEnabled`: bildirim üreticisi (`plan-8`) veya e-posta gönderimi bu bayraklara göre bastırılacak mı?
-3. **Geçersiz / eksik / bilinmeyen değerler:**
-   - DB'de satır yoksa veya bozuk/eski bir değer varsa `DEFAULTS`'a güvenli geri düşüm (`fallback`) uygulanacak mı?
-   - `PUT /settings` gövdesinde `DEFAULTS` dışındaki bilinmeyen anahtarlar reddedilecek mi (400), yoksa yok sayılacak mı?
-4. **Önbellekleme (cache) ve tutarlılık:**
-   - Her istekte `Setting.findAll()` sorgusu yerine kısa TTL bellek içi önbellek + `PUT /settings` sonrası invalidation kullanılacak mı?
-5. **Migration gereksinimi:**
-   - Mevcut `settings` tablosu (`key`, `value` JSONB, `created_at`) yeterli mi, yoksa `updated_at` veya denetim alanı için yeni bir migration gerekir mi?
+1. **Şema ve okuma:** Migration eklenmez; mevcut `settings` tablosu yeterlidir. Ayarlar her okumada tek `settings.service.js` üzerinden `DEFAULTS` ile birleştirilir; cache kullanılmaz. Eksik veya geçersiz kayıtlar varsayılana düşer.
+2. **Yazma politikası:** `PUT /settings` bilinmeyen anahtarları filtreler. Bilinen anahtarın geçersiz değeri mevcut Türkçe alan mesajıyla 400 döndürür.
+3. **Davranışa bağlı anahtarlar:**
+   - `maintenanceModeEnabled`: `/api/v1` altında 503; `/health`, `/auth/` ve `/settings/` (ayarları kapatabilmek için `/settings` kökü dahil) muaf.
+   - `rateLimitingEnabled`: genel, auth ve refresh limiter'larını açar/kapatır.
+   - `maxLoginAttempts`: pozitif tam sayı auth limiter eşiği; satır yok/geçersizse `RATE_LIMIT_AUTH_MAX` env değeri, o da yok/geçersizse 10.
+   - `tokenDuration`: erişim JWT süresi dakika; satır yok/geçersizse `JWT_EXPIRATION` env değeri, o da yoksa `15m`.
+4. **Bu fazda display-only:** `platformName`, `contactEmail`, `supportPhone`, `language`, `emailNotificationsEnabled`, `newSalonNotificationsEnabled`, `newReviewNotificationsEnabled`. Bildirim bayrakları plan-8 kapsamına bırakılır; bu fazda tüketilmez.
+5. **Migration:** `updated_at` veya denetim alanı eklenmez.
 
 ---
-
 ## 3. Önerilen kapsam
 
 1. **Tek okuma servisi (`settingsService`):** `DEFAULTS` birleştirme, tip/aralık fallback'i ve (kararlaştırılırsa) önbellek invalidation'ı tek bir yardımcı modülde toplanır; `settings.controller.js` ile tüketiciler aynı kaynağı kullanır.

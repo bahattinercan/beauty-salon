@@ -1,6 +1,6 @@
 # Plan 8 — Bildirim üreticisi boşluklarının tamamlanması (#17)
 
-> **Durum:** PLAN · **Tarih:** 2026-12-06
+> **Durum:** İLK DİLİM UYGULANDI (müşteri olayları; admin olayları ve kanallar açık) · **Tarih:** 2026-12-06 · **Güncelleme:** 2026-12-07
 > **Kapsam:** yalnız `apps/api` (Flutter `customer_app` / `salon_app` ve `admin_panel` istemci değişiklikleri ayrı görevdir).
 > **Doğrulama komutu:** `cd apps/api && bash scripts/db-ready.sh && npm test` (Windows'ta `node --env-file=.env.test` kullanılır) veya `~/.pi/agent/bin/verify.sh apps/api`
 
@@ -42,19 +42,26 @@ rg -n "notifySalonOwner|NOTIFICATION_EVENTS" apps/api/src/
 
 ---
 
-## 2. Açık kararlar
+## 2. Alınan kararlar (ilk dilim)
 
-1. **İlk dilimde hedeflenecek alıcı ve olaylar:**
-   - Müşteri olaylarından hangileri ilk dilime girecek? (`appointment.confirmed`, `appointment.cancelled` [salon/admin iptalinde], `appointment.completed`, `appointment.no_show`, `review.replied`).
-   - Admin olayları (`newSalonNotificationsEnabled` ile ilişkili yeni salon bildirimi veya `salon.verified`) bu plana mı yoksa ayrı bir faza mı alınacak?
-2. **Teslimat kanalı kararı:**
-   - Yalnızca in-app (`notifications` tablosu) ile mi devam edilecek, yoksa `emailNotificationsEnabled` (`plan-7`) / push bildirimi için ayrı bir kanal soyutlaması mı eklenecek?
-3. **Tekilleştirme (idempotency) yöntemi:**
-   - Mevcut `alreadyNotified` oku-sonra-yaz yaklaşımı yeterli mi, yoksa `(user_id, (data->>'event'), (data->>'eventId'))` benzeri bir Postgres partial unique index için migration eklenecek mi?
-4. **Ayar bayraklarıyla etkileşim (`plan-7`):**
-   - `settings` tablosundaki `newReviewNotificationsEnabled`, `newSalonNotificationsEnabled`, `emailNotificationsEnabled` anahtarları üreticiyi kapamalı mı?
-5. **Veri / yerelleştirme sözleşmesi:**
-   - Müşteri tarafı (`customer_app`) `data.event` anahtarlarını aynı şekilde yerelleştirecek mi, yoksa sunucu `title`/`body` metnini doğrudan kullanacak mı?
+1. **Yalnızca in-app teslimat:** Bu dilimde e-posta, push bildirimi veya harici kanal soyutlaması yoktur; `notifications` tablosu tek teslimat kanalı olarak kalır.
+2. **Alıcı ve olay kapsamı (yalnız müşteri):** İlk dilim yalnızca müşteri alıcısını ve şu beş olayı hedefler:
+   - `appointment.confirmed` — durum `CONFIRMED` olduğunda
+   - `appointment.cancelled` — salon sahibi veya admin `CANCELLED` yaptığında (müşterinin kendi iptalinde müşteriye bildirim yazılmaz)
+   - `appointment.completed` — durum `COMPLETED` olduğunda
+   - `appointment.no_show` — durum `NO_SHOW` olduğunda
+   - `review.replied` — salon sahibi bir yoruma yanıt verdiğinde
+   Admin olayları ve `salon.verified` bu dilimin dışındadır.
+3. **Tekilleştirme (idempotency):** Mevcut yazmadan önce okuma (`alreadyNotified`) yaklaşımı korunur; yeni migration veya unique index eklenmez.
+4. **Ayar bayrakları bağlanmaz:** `emailNotificationsEnabled`, `newSalonNotificationsEnabled` ve `newReviewNotificationsEnabled` bu dilimde yalnızca görüntüleme amaçlıdır; üreticiyi kapatmaz.
+5. **Yerelleştirme sözleşmesi değişmez:** `data.event` istemci yerelleştirme anahtarını taşır; `Notification.type` mevcut ENUM mapping'i (`APPOINTMENT` / `REVIEW`) üzerinden eşlenir; sunucu `title`/`body` metinleri Türkçe varsayılan olarak kalır.
+6. **Regresyon kapısı:** Mevcut salon sahibi bildirimleri (`appointment.created`, `appointment.cancelled`, `review.created`) aynı şekilde çalışmaya devam eder.
+
+### Kapsam dışı kalanlar
+- Müşteri ve admin için in-app dışı teslimat kanalları (e-posta, push/FCM/APNs) ve kanal soyutlaması
+- Ayar bayraklarının (`emailNotificationsEnabled`, `newSalonNotificationsEnabled`, `newReviewNotificationsEnabled`) üretici davranışını yönetmesi
+- Admin olayları ve `salon.verified` bildirimleri
+- İstemci (`customer_app`, `salon_app`, `admin_panel`) değişiklikleri
 
 ---
 

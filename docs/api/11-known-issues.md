@@ -10,7 +10,8 @@
 
 | # | Sorun | Etki |
 |---|---|---|
-| 17 | Bildirim üretimi kısmi: yalnızca salon sahibi olayları (`appointment.created`, `appointment.cancelled`, `review.created`) in-app yazılıyor (`apps/api/src/utils/notificationEvents.js`) | Müşteri olayları (durum değişikliği, yorum yanıtı, salon/admin iptali), admin olayları ve push/e-posta kanalları yok — kalan kapsam [plan-8](../../plans/backend/plan-8-notification-producer.md) içinde planlandı |
+| 13 | `Setting` değerleri kısmen bağlı: `maintenanceModeEnabled`, `rateLimitingEnabled`, `maxLoginAttempts`, `tokenDuration` artık davranışı değiştiriyor (`apps/api/src/services/settings.service.js`) | Kalan 8 anahtar (`platformName`, `contactEmail`, `supportPhone`, `language`, üç bildirim bayrağı) display-only — hangi metnin/kanalın okuyacağı [plan-7](../../plans/backend/plan-7-settings-effective.md) §2'de açık karar |
+| 17 | Bildirim üretimi kısmi: salon sahibi (`appointment.created`, `appointment.cancelled`, `review.created`) ve müşteri (`appointment.confirmed`, `appointment.cancelled`, `appointment.completed`, `appointment.no_show`, `review.replied`) olayları in-app yazılıyor (`apps/api/src/utils/notificationEvents.js`) | Admin/sistem olayları, `salon.verified`, e-posta/push kanalları ve settings bayraklarının üreticiyi kapaması yok — [plan-8](../../plans/backend/plan-8-notification-producer.md) §2 |
 
 ## Altyapı
 
@@ -322,14 +323,14 @@
 
 **Kanıt:** `apps/api/tests/upload.test.js` → `should upload and serve files independently of the process cwd`
 
-### Kapsam dışı bırakılanlar
+### Kısmen kapatılanlar (ilk dilim uygulandı)
 
-- **#13 · `Setting` ayarları hiçbir davranışı etkilemez**
-  - **Karar:** Bu kapanışın kapsamı dışında bırakıldı.
-  - **Gerekçe:** Ayarları davranışa bağlamak bir hata düzeltmesi değil, kendi tasarım çalışmasını gerektiren ayrı bir ürün özelliğidir; hangi anahtarların hangi davranışı değiştireceğine dair bir özellik planı yapılana kadar tablo admin tarafından görüntülenebilir yapılandırma yüzeyi olarak kalır.
-- **#17 · Bildirim üreticisi kısmi (yalnızca salon sahibi in-app olayları mevcut)**
-  - **Karar:** Salon sahibi için `appointment.created`, `appointment.cancelled` ve `review.created` in-app bildirim üretimi `apps/api/src/utils/notificationEvents.js` (`appointment.controller.js:251,563,610`, `review.controller.js:70`) ile çalışmaktadır; kalan üretici işi açık kayıt olarak tutulup [plan-8](../../plans/backend/plan-8-notification-producer.md) içine alındı.
-  - **Gerekçe:** Müşteri ve admin olayları (randevu durum değişiklikleri, yorum yanıtı, salon/admin iptalleri) ile harici teslimat kanalları (e-posta/push) ayrı alıcı ve kanal kararları gerektiren ürün kapsamıdır.
+- **#13 · `Setting` değerleri davranışa bağlandı (8 anahtar hâlâ display-only)**
+  - **Uygulanan:** `apps/api/src/services/settings.service.js` `DEFAULTS` + tip doğrulama + güvenli geri düşümü tek kaynakta toplar; tabloda satır yokken sistem bugünkü davranışıyla aynı çalışır. Davranışa bağlanan anahtarlar: `maintenanceModeEnabled` (`apps/api/src/middlewares/maintenance.js`, `/health`, `/auth/*`, `/settings/*` muaf, 503), `rateLimitingEnabled` ve `maxLoginAttempts` (`apps/api/src/middlewares/rateLimiters.js`), `tokenDuration` (`apps/api/src/controllers/auth.controller.js`). `PUT /settings` artık bilinmeyen anahtarları yazmaz.
+  - **Kalan:** `platformName`, `contactEmail`, `supportPhone`, `language`, `emailNotificationsEnabled`, `newSalonNotificationsEnabled`, `newReviewNotificationsEnabled` bilinçli olarak display-only; hangi metnin/kanalın bunları okuyacağı [plan-7](../../plans/backend/plan-7-settings-effective.md) §2'de açık karar.
+- **#17 · Bildirim üreticisi: müşteri olayları eklendi, admin ve kanallar açık**
+  - **Uygulanan:** `apps/api/src/utils/notificationEvents.js` içindeki `notifyUser` ile müşteriye `appointment.confirmed`, `appointment.cancelled` (salon/admin iptali), `appointment.completed`, `appointment.no_show` ve `review.replied` in-app bildirimleri yazılıyor; salon sahibi olayları (`appointment.created`, `appointment.cancelled`, `review.created`) değişmeden çalışıyor. Tekilleştirme mevcut oku-sonra-yaz kontrolünde, migration yok.
+  - **Kalan:** admin/sistem olayları (`SYSTEM` tipi kullanılmıyor), `salon.verified`, harici kanallar (e-posta/push) ve settings bayraklarının üreticiyi kapaması — [plan-8](../../plans/backend/plan-8-notification-producer.md) §2.
 
 ## Bayat kayıtlar (2026-11-02)
 
